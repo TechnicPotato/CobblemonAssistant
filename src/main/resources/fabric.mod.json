@@ -15,6 +15,8 @@
 		"minecraft": "~1.21.1",
 		"java": ">=21",
 		"fabric-lifecycle-events-v1": "*",
+		"fabric-key-binding-api-v1": "*",
+		"fabric-resource-loader-v0": "*",
 		"cobblemon": ">=1.8.0"
 	}
 }

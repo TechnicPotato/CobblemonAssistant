@@ -58,16 +58,18 @@ src/main/java/io/github/technicpotato/cobblemonassistant/
   CobblemonAssistant.java   entrypoint (ClientModInitializer); registers events, logs results
   PokemonScanner.java       finds PokemonEntity, reads synced data into a Sighting, classifies it, dedupes by UUID
   Category.java             enum CUSTOM, SHINY, LEGENDARY, ALPHA in priority order; default colour and enabled flag
-  Config.java               reads cobblemonassistant.json at startup: toggles, colours, custom species
+  Config.java               reads and saves cobblemonassistant.json: toggles, colours, custom species
+  SettingsScreen.java       the in-game interface, opened by a keybind; edits a draft and saves it through Config
+  SpeciesListWidget.java    the scrolling custom species list in SettingsScreen
   LegendaryList.java        species with a legendary-type label (see above), read from Cobblemon's jar at startup
   GlowTracker.java          entity ID -> Category for Pokémon in range; replaced every scan, read by the mixins
   mixin/MinecraftMixin.java should this entity glow?
   mixin/EntityMixin.java    in which colour? Also lifts the render-distance cut-off for tracked Pokémon
 src/main/resources/cobblemonassistant.mixins.json  mixin config
+src/main/resources/assets/cobblemonassistant/lang/en_us.json  all text shown in the game
 ```
 
 Planned, same package unless noted:
-- `SettingsScreen`: the in-game interface, opened by a keybind.
 - `HudList`: corner-of-screen list of tracked Pokémon with distance and a direction arrow.
 - `DiscordNotifier`: async, rate-limited webhook sender.
 
@@ -93,7 +95,7 @@ There are two halves to the project: build-time files (everything Gradle reads) 
 2. **`fabric.mod.json` tells it** the mod's ID, that it is client-only (`"environment": "client"`), what it needs (`depends`), which mixin config to apply (`mixins`), and which class to start (`entrypoints.client`).
 3. **The entrypoint runs.** Loader creates `CobblemonAssistant`, which loads `LegendaryList`, and calls `onInitializeClient()` once, which loads `Config`. This is our `main`.
 4. **We register for an event.** Rather than looping ourselves, we hand Fabric API a callback: `ClientTickEvents.END_CLIENT_TICK.register(this::onTick)`. The game runs at 20 ticks per second, and our `onTick` now runs at the end of every one.
-5. **`onTick` does the work.** In a menu (`client.level == null`) it resets the scanner. Otherwise, once a second, it asks `PokemonScanner` for new sightings and logs them.
+5. **`onTick` does the work.** In a menu (`client.level == null`) it resets the scanner. Otherwise it opens `SettingsScreen` if the key was pressed, and once a second it asks `PokemonScanner` for new sightings and logs them.
 6. **`PokemonScanner` reads synced data.** For each `PokemonEntity` in `client.level.entitiesForRendering()`, it reads the values the server syncs for rendering (species ID, aspects such as `shiny`, alpha, label level, owner) into a `Sighting`. `classify` gives each wild one its highest-priority category that is enabled in `Config`, or none. A set of UUIDs it has already seen makes sure each Pokémon is reported once.
 7. **`GlowTracker` is rebuilt every scan.** It maps entity IDs to categories for the Pokémon in range, so one that is caught or leaves drops out within a second.
 8. **The mixins draw the glow.** For each entity it draws, Minecraft asks `shouldEntityAppearGlowing`, then `getTeamColor` for the outline colour. Our mixins answer both from `GlowTracker` (with the colour from `Config`), and Minecraft draws the outline through walls itself. A third hook, on `shouldRenderAtSqrDistance`, stops Minecraft from skipping small tracked Pokémon that are far away.
@@ -104,7 +106,11 @@ There are two halves to the project: build-time files (everything Gradle reads) 
 - **Ticks.** The game loop runs 20 times a second. Anything we do on a tick must be quick, or the game stutters. Slow work, such as network calls to Discord, has to go on another thread (step 7).
 - **Events and callbacks.** Fabric API puts hooks into Minecraft and lets mods register functions to run there, so we rarely need to patch Minecraft ourselves.
 - **Mixins.** Where no event exists, a mixin edits a Minecraft class as Fabric Loader loads it. Its methods are merged into the target class, so inside `EntityMixin`, `this` really is the `Entity`. The compiler doesn't know that, which is why we cast through `Object`. `@Inject` at `HEAD` runs our code first, and `cir.setReturnValue(...)` returns early with our answer. Doing nothing lets the vanilla method carry on. Keep mixins tiny: they run inside Minecraft's own code.
-- **Config and Gson.** Gson turns JSON into Java objects by matching keys to field names, and back again. `Config` keeps what the file says (`FileContents`) apart from the checked values the mod uses (`Settings`), so nothing else has to handle missing or bad values. `enabled` is a `Boolean` in the file's version, because a missing `boolean` would look the same as `false`. Broken JSON means defaults, and the file isn't saved over. Missing entries are filled in and saved, so new settings can be added later.
+- **Config and Gson.** Gson turns JSON into Java objects by matching keys to field names, and back again. `Config` keeps what the file says (`FileContents`) apart from the checked values the mod uses (`Settings`), so nothing else has to handle missing or bad values. `enabled` is a `Boolean` in the file's version, because a missing `boolean` would look the same as `false`. Broken JSON means defaults, and the file isn't touched until the player saves from the settings screen, which first copies it to `cobblemonassistant.json.broken`. Missing entries are filled in and saved, so new settings can be added later.
+- **Key bindings.** A `KeyMapping` is a key the player can change in Controls. Minecraft counts presses as they happen, and `consumeClick()` takes one off the count, so a tap between ticks isn't missed. Presses aren't counted while a screen is open.
+- **Screens.** A `Screen` creates its widgets in `init()` and draws every frame in `render()`, where later drawing lands on top. `init()` runs again when the window is resized, so unsaved edits live in a field (the draft), not in the widgets. Save passes the draft to `Config.apply`. Cancel and Esc just close the screen.
+- **Colours and opacity.** Drawing calls like `GuiGraphics.fill` take `0xAARRGGBB`, where `AA` is the opacity. Ours are `0xRRGGBB`, so `0xFF000000 | rgb` makes them solid.
+- **Language files.** Code uses a key such as `screen.cobblemonassistant.save`, and `Component.translatable` looks up the words in `en_us.json`.
 - **Registries and IDs.** Minecraft names every entity type, item and block with a `namespace:path` ID, such as `minecraft:cow`. Cobblemon names species the same way: `cobblemon:pikachu`.
 
 ### Explaining it in 30 seconds
@@ -122,9 +128,9 @@ There are two halves to the project: build-time files (everything Gradle reads) 
    - Done when, in Cobbleverse, a spawned shiny and a spawned legendary each glow in their own colour through a wall, and stop glowing when they leave range or are caught.
 3.1. **Glow range.** Done. Inject into `Entity#shouldRenderAtSqrDistance(double)` (in `EntityMixin`) so that entities in `GlowTracker` always pass the render-distance check. Without it, vanilla stops rendering an entity, and so its glow, at about its average hitbox side × 64 blocks × the Entity Distance setting: around 32 blocks for a 0.5-block Pokémon, well inside the ~80-block tracking range. `PokemonEntity` overrides this method but calls `super` when it has no passengers, so the `Entity` mixin applies to wild Pokémon. Verify the signature with `genSources`. Done when a small spawned shiny (for example Pikachu) still glows from about 60 blocks away. If Entity Culling or shaders turn out to break the glow, stop and tell me: the HUD list (step 6) may need to come earlier.
 4. **Config file and custom list.** Done. `Config` loads and saves `cobblemonassistant.json` in `FabricLoader.getInstance().getConfigDir()`, creating it with defaults on first run. It holds per-category enabled and colour (hex), and the custom species list. (The notify toggles and webhook URL moved to step 7.) The glow reads colours and toggles from it, and adds the Custom category. Done when editing the file and relaunching changes colours and adds a custom species.
-5. **In-game settings screen.** A keybind (`fabric-key-binding-api-v1`) opens a vanilla `Screen` to add and remove custom species (validated against `PokemonSpecies`), toggle categories, including Alpha, and edit each colour as hex with a preview swatch. Saving writes the config and applies it immediately. Done when everything from step 4 can be done in game without touching the file.
+5. **In-game settings screen.** Done. A keybind (`;` by default) (`fabric-key-binding-api-v1`) opens a vanilla `Screen` to add and remove custom species (validated against `PokemonSpecies`), toggle categories, including Alpha, and edit each colour as hex with a preview swatch. Saving writes the config and applies it immediately. Done when everything from step 4 can be done in game without touching the file.
 6. **HUD list.** Using `fabric-rendering-v1`'s `HudRenderCallback`, draw a short list in a screen corner of the Pokémon in `GlowTracker`, nearest first and capped at about 5. Each line is coloured by its category, and shows the species name, distance in blocks, and an arrow for its direction relative to where the player is facing, e.g. `★ Pikachu · 54m ↗`. Add a config toggle and corner position, and expose them in the settings screen. Keep the per-frame work trivial: precompute the list during the scan and only format and draw in the callback. Done when a shiny behind you shows in the list with the right distance and arrow.
-7. **Discord notifications.** Add the webhook URL (empty by default) and a notify toggle per category to `Config`. `DiscordNotifier` POSTs `{"content": "..."}` to the webhook from a background thread, with a queue and a simple rate limit, for new sightings in categories with notify enabled. Include species, category, level and coordinates. Done when a spawned shiny sends exactly one message.
+7. **Discord notifications.** Add the webhook URL (empty by default) and a notify toggle per category to `Config`. `DiscordNotifier` POSTs `{"content": "..."}` to the webhook from a background thread, with a queue and a simple rate limit, for new sightings in categories with notify enabled. Decide what should happen when a species is added to the list while one is already in range: it glows, but isn't reported, because its UUID was already seen. Include species, category, level and coordinates. Done when a spawned shiny sends exactly one message.
 
 After each step: update the README (features and roadmap table) and "How it works" here, bump `mod_version`, and suggest a commit and PR.
 

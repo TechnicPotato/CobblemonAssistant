@@ -30,8 +30,9 @@ dependencies {
 
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-	// Only the one Fabric API module we use (client tick events), not all of Fabric API.
+	// Only the Fabric API modules we use (client tick events, key bindings), not all of Fabric API.
 	modImplementation fabricApi.module("fabric-lifecycle-events-v1", project.fabric_api_version)
+	modImplementation fabricApi.module("fabric-key-binding-api-v1", project.fabric_api_version)
 
 	// Cobblemon: compile against it only. It is NOT put in the runClient test game, because
 	// Cobblemon's Kotlin reflection breaks there (Loom renames its classes but not the class

@@ -2,8 +2,11 @@ package io.github.technicpotato.cobblemonassistant;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -22,10 +25,16 @@ public class CobblemonAssistant implements ClientModInitializer {
 
 	private final PokemonScanner scanner = new PokemonScanner(LegendaryList.load());
 
+	// Name, default key, and the group it's listed under in Controls. Both texts are looked up
+	// in assets/cobblemonassistant/lang/en_us.json. GLFW is the library that reads the keyboard.
+	private final KeyMapping settingsKey = new KeyMapping(
+			"key.cobblemonassistant.settings", GLFW.GLFW_KEY_SEMICOLON, "key.categories.cobblemonassistant");
+
 	@Override
 	public void onInitializeClient() {
 		LOG.info("Cobblemon Assistant loaded");
 		Config.load(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"));
+		KeyBindingHelper.registerKeyBinding(settingsKey);
 		// Ask Fabric to call onTick at the end of every client tick.
 		ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
 	}
@@ -36,6 +45,12 @@ public class CobblemonAssistant implements ClientModInitializer {
 		if (client.level == null) {
 			scanner.reset();
 			return;
+		}
+
+		// Minecraft counts key presses, and consumeClick takes one off the count. It doesn't
+		// count them while a screen is open, so typing ; in chat won't trigger this.
+		while (settingsKey.consumeClick()) {
+			client.setScreen(new SettingsScreen());
 		}
 
 		if (++ticksSinceScan < SCAN_INTERVAL_TICKS) return;

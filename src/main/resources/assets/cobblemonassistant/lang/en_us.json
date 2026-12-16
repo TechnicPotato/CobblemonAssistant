@@ -1,0 +1,16 @@
+{
+	"key.categories.cobblemonassistant": "Cobblemon Assistant",
+	"key.cobblemonassistant.settings": "Open settings",
+	"screen.cobblemonassistant.settings": "Cobblemon Assistant",
+	"screen.cobblemonassistant.color": "Colour",
+	"screen.cobblemonassistant.save": "Save",
+	"screen.cobblemonassistant.species": "Species name",
+	"screen.cobblemonassistant.add": "Add",
+	"screen.cobblemonassistant.remove": "Remove",
+	"screen.cobblemonassistant.unknown_species": "There's no Pokémon called \"%s\"",
+	"screen.cobblemonassistant.already_listed": "%s is already on your list",
+	"category.cobblemonassistant.custom": "Custom",
+	"category.cobblemonassistant.shiny": "Shiny",
+	"category.cobblemonassistant.legendary": "Legendary",
+	"category.cobblemonassistant.alpha": "Alpha"
+}

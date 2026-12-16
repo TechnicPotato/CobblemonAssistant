@@ -14,6 +14,7 @@ Wild Pokémon in these categories get a coloured outline that you can see throug
 | Alpha | Red | Any alpha |
 
 - If a Pokémon fits more than one category, the highest in the table wins, so a shiny legendary glows gold.
+- Press `;` in game to choose colours, switch categories off, or add your own species.
 - The glow stops when the Pokémon is caught or leaves range.
 - Each find is also written to the game log once, with its level and coordinates.
 
@@ -35,7 +36,16 @@ There's no download yet, so for now you need to build the jar yourself.
 
 ## Settings
 
-The first time you start the game with the mod, it creates `config/cobblemonassistant.json` in your game folder. Open it in any text editor, and restart the game after changing it:
+Press `;` in a world to open the settings. You can change the key under **Options > Controls > Key Binds > Cobblemon Assistant**.
+
+- **Categories:** switch each one on or off, and set its colour as `#RRGGBB`. The square shows how it will look.
+- **Species:** type a name and press Enter to track that Pokémon in any form. Capitals, spaces and punctuation don't matter. For Nidoran, type `nidoranf` or `nidoranm`.
+
+**Save** applies your changes straight away. **Cancel** or Esc throws them away. The game doesn't pause while the screen is open, so find somewhere safe first.
+
+### Editing the file instead
+
+The settings are stored in `config/cobblemonassistant.json` in your game folder. You can edit it in any text editor while the game is closed:
 
 ```json
 {
@@ -51,11 +61,9 @@ The first time you start the game with the mod, it creates `config/cobblemonassi
 
 This example tracks every Vulpix and Mr. Mime, and turns alphas off.
 
-- **`enabled`**: `false` turns a category off.
-- **`color`**: the outline colour, as `#RRGGBB`.
-- **`customSpecies`**: the Pokémon you want to track, in any form. Capitals, spaces and punctuation don't matter. For Nidoran, write `nidoranf` or `nidoranm`. For Pokémon from an addon that uses its own namespace, write the full ID, such as `addon:species`.
+For Pokémon from an addon that uses its own namespace, write the full ID, such as `addon:species`. This works in the settings screen too.
 
-If a setting doesn't seem to work, look in `logs/latest.log`. The mod lists the species it's tracking there, and reports anything in the file it couldn't read.
+If the file has a mistake in it, the mod uses its default settings and says what's wrong in `logs/latest.log`. Saving from the settings screen then replaces the file, and keeps your old one as `cobblemonassistant.json.broken`.
 
 ## Building from source
 
@@ -95,8 +103,8 @@ The mod can't be tested with Gradle's `runClient`, because Cobblemon crashes the
 | 2 | Recognises wild Pokémon | Done |
 | 3 | Shiny, legendary and alpha Pokémon glow, out to full range | Done |
 | 4 | Config file: colours, on/off switches and your own list of species | Done |
-| 5 | In-game settings screen | Next |
-| 6 | On-screen list of nearby finds, with distance and direction | Planned |
+| 5 | In-game settings screen | Done |
+| 6 | On-screen list of nearby finds, with distance and direction | Next |
 | 7 | Discord notifications | Planned |
 
 ## Finding your way around the code
@@ -108,7 +116,9 @@ The code is in `src/main/java/io/github/technicpotato/cobblemonassistant/`:
 | `CobblemonAssistant` | Starts the mod and runs a scan every second |
 | `PokemonScanner` | Finds wild Pokémon and sorts them into categories |
 | `Category` | The categories and their default colours |
-| `Config` | Reads your settings file |
+| `Config` | Reads and saves your settings file |
+| `SettingsScreen` | The in-game settings |
+| `SpeciesListWidget` | The scrolling species list on that screen |
 | `LegendaryList` | Works out which species count as legendary |
 | `GlowTracker` | Remembers what should be glowing right now |
 | `mixin/` | Small hooks into Minecraft that draw the glow |
