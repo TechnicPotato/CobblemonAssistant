@@ -1,0 +1,42 @@
+plugins {
+	// Loom: downloads Minecraft, maps its names to readable ones, and runs the game for testing.
+	// "-remap" is the variant for obfuscated Minecraft versions like 1.21.1.
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
+}
+
+version = project.mod_version
+group = project.maven_group
+base { archivesName = 'cobblemon-assistant' }
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+
+	// Mojang's own names (the same ones Cobblemon's source uses), not Yarn.
+	mappings loom.officialMojangMappings()
+
+	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Only the one Fabric API module we use (client tick events), not all of Fabric API.
+	modImplementation fabricApi.module("fabric-lifecycle-events-v1", project.fabric_api_version)
+}
+
+// Put the version from gradle.properties into fabric.mod.json.
+processResources {
+	def version = project.version
+	inputs.property "version", version
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+// Minecraft 1.21.1 runs on Java 21. Gradle and Loom themselves run on Java 25
+// (gradle/gradle-daemon-jvm.properties), so pin both compiling and running the game to 21.
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 21
+}
+
+tasks.withType(JavaExec).configureEach {
+	javaLauncher = javaToolchains.launcherFor {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}

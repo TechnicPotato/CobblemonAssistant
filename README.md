@@ -1,0 +1,119 @@
+# Cobblemon Assistant
+
+A small client-side Fabric mod for Minecraft 1.21.1, built for Cobblemon Academy 2.0 and COBBLEVERSE (both Cobblemon 1.7.x). It watches the entities the server sends to your client and the chat you receive, and will send Discord notifications for things you care about.
+
+Status: step 1 of 4. It logs the entity types the client can see every 5 seconds.
+
+| Step | What it adds | Status |
+|---|---|---|
+| 1 | Mod loads, entity logger | Done |
+| 2 | Recognise Pokémon (species, shiny) using Cobblemon | Next |
+| 3 | Chat parsing | Planned |
+| 4 | Discord webhook and config file | Planned |
+
+## Running it
+
+Needs two JDKs installed: **Java 25** (Gradle and Loom run on it; Gradle picks it automatically via `gradle/gradle-daemon-jvm.properties`) and **Java 21** (the game runs on it, like a real 1.21.1 install).
+
+```
+.\gradlew.bat runClient   # starts a test Minecraft with the mod loaded
+.\gradlew.bat build       # produces build/libs/cobblemon-assistant-<version>.jar
+```
+
+The first run downloads Gradle and Minecraft and takes a few minutes. The test game lives in `run/`, which git ignores.
+
+## Project layout
+
+```
+CobblemonAssistant/
+├── build.gradle            how to build: plugins, dependencies, Java version
+├── gradle.properties       version numbers in one place (Minecraft, Loader, Fabric API)
+├── settings.gradle         project name, and where Gradle finds the Loom plugin
+├── gradlew, gradlew.bat    Gradle wrapper: downloads the right Gradle version for you
+├── gradle/wrapper/         the wrapper's jar and the Gradle version it uses
+└── src/main/
+    ├── java/io/github/technicpotato/cobblemonassistant/
+    │   └── CobblemonAssistant.java   all the mod's code (for now)
+    └── resources/
+        └── fabric.mod.json           the mod's ID card for Fabric Loader
+```
+
+There are two halves: build-time files (everything Gradle reads) and runtime files (what ends up in the jar, under `src/main`).
+
+## How it works
+
+### Build time: Gradle and Loom
+
+Gradle is the build tool. Loom is a Gradle plugin from Fabric that:
+
+1. Downloads Minecraft 1.21.1.
+2. Applies mappings. Shipped Minecraft has scrambled names like `brc`. Mappings turn them into readable names like `Minecraft` or `Entity`, so we can write code against them. This project uses Mojang's official mappings, the same names Cobblemon's source uses.
+3. Compiles our code, then remaps it back to the names real Minecraft installs use (Fabric's "intermediary" names), so the jar works outside the dev environment.
+
+`gradle.properties` holds every version number. `build.gradle` reads them, so updating a version means editing one line.
+
+### Runtime: from game start to a log line
+
+1. **Fabric Loader starts** before Minecraft and reads `fabric.mod.json` from every mod jar.
+2. **`fabric.mod.json` tells it** the mod's ID, that it is client-only (`"environment": "client"`), what it needs (`depends`), and which class to start (`entrypoints.client`).
+3. **The entrypoint runs.** Loader creates `CobblemonAssistant` and calls `onInitializeClient()` once. This is our `main`.
+4. **We register for an event.** Rather than looping ourselves, we hand Fabric API a callback: `ClientTickEvents.END_CLIENT_TICK.register(this::onTick)`. The game runs at 20 ticks per second, and our `onTick` now runs at the end of every one.
+5. **`onTick` does the work.** It returns straight away if we're in a menu (`client.level == null`) or if fewer than 100 ticks have passed. Otherwise it walks `client.level.entitiesForRendering()`, the client's copy of every entity the server has sent, and counts them by type ID.
+
+### Concepts worth knowing
+
+- **Client vs server.** Even in single-player, a server runs the world and the client only displays it. The client knows only what the server sends: entities within tracking range, walls or not, and chat messages.
+- **Ticks.** The game loop runs 20 times a second. Anything we do on a tick must be quick, or the game stutters. Slow work, such as network calls to Discord, has to go on another thread (step 4).
+- **Events and callbacks.** Fabric API puts hooks into Minecraft and lets mods register functions to run there, so we don't patch Minecraft ourselves.
+- **Registries and IDs.** Minecraft names every entity type, item and block with a `namespace:path` ID, such as `minecraft:cow` or `cobblemon:pokemon`. `BuiltInRegistries.ENTITY_TYPE.getKey(...)` turns a type into its ID.
+
+### Explaining it in 30 seconds
+
+> It's a client-only Fabric mod. Fabric Loader reads `fabric.mod.json`, finds our entrypoint class and calls its init method. That registers a callback on the client tick event, so 20 times a second we get control. Every few seconds we read the client's copy of the world, which holds every entity the server has sent us, and act on what's there. Gradle with the Loom plugin builds it: Loom fetches Minecraft, maps its obfuscated names to readable ones for development, and remaps our jar back for real installs.
+
+### Where the code is heading
+
+As steps land, `CobblemonAssistant.java` stays a thin entrypoint that wires things together, and each job gets its own class:
+
+- `PokemonScanner` (step 2) finds Pokémon and remembers which ones it already reported.
+- `ChatWatcher` (step 3) matches incoming messages.
+- `DiscordNotifier` (step 4) sends webhooks off the game thread, with rate limiting.
+- `Config` (step 4) holds the webhook URL and filters, read from `config/cobblemonassistant.json`.
+
+One class per job keeps each file small enough to explain on its own.
+
+## Commits and pull requests
+
+This is a solo project, so the aim isn't process for its own sake. Keep a history you can read back, and a working `main` you can always build from.
+
+### Commits
+
+- **One logical change per commit.** "Add chat watcher" is one commit. "Add chat watcher, rename scanner, bump Fabric API" is three.
+- **Commit when it builds.** Each commit on `main` should at least compile, so `git bisect` and rollbacks stay useful.
+- **Message format.** A short imperative subject (under about 60 characters), a blank line, then *why* if it isn't obvious:
+
+  ```
+  Log entity types seen by the client every 5 seconds
+
+  First step towards the Pokémon scanner: proves the client
+  receives entities behind walls.
+  ```
+
+  Optional: prefix with a type (`feat:`, `fix:`, `docs:`, `build:`, `refactor:`). It's useful for scanning history, but not required.
+- **Never commit secrets or generated files.** The Discord webhook URL will live in `run/config/`, which `.gitignore` already covers. Check `git status` before committing, and if a webhook URL does get pushed, delete the webhook in Discord and make a new one. `build/` and `.gradle/` are ignored too.
+- **Review before you commit.** `git diff --staged` shows exactly what's going in. It catches stray debug logs and accidental files.
+
+### Branches and pull requests
+
+Even alone, a PR per step is worth it: it gives you a page to review the whole change, and it marks each milestone in history.
+
+1. Branch from `main` for each step or fix: `git switch -c feat/pokemon-scanner`.
+2. Commit as you go. Small messy commits are fine on a branch.
+3. Push and open a PR into `main`. Fill in the template (`.github/pull_request_template.md`): what changed, why, how you tested it.
+4. Read the diff on GitHub as if someone else wrote it. This is where you catch most problems.
+5. **Squash and merge**, so `main` gets one clean commit per step. Delete the branch afterwards.
+
+### Versions and releases
+
+- Bump `mod_version` in `gradle.properties` when a step lands: step 2 → `0.2.0`, a bug fix → `0.2.1`.
+- Tag it (`git tag v0.2.0 && git push --tags`) and, if you want a download, attach `build/libs/*.jar` to a GitHub release.

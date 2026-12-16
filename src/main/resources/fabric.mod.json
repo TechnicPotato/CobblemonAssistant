@@ -1,0 +1,18 @@
+{
+	"schemaVersion": 1,
+	"id": "cobblemonassistant",
+	"version": "${version}",
+	"name": "Cobblemon Assistant",
+	"description": "Client-side helper that watches nearby entities and chat.",
+	"authors": ["TechnicPotato"],
+	"environment": "client",
+	"entrypoints": {
+		"client": ["io.github.technicpotato.cobblemonassistant.CobblemonAssistant"]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.0",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-lifecycle-events-v1": "*"
+	}
+}
