@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Context for Claude Code working in this repo. Read `README.md` too: it explains the structure and the git workflow.
+Context for Claude Code working in this repo. `README.md` is for people using or building the mod. The theory, design decisions and git workflow live here.
 
 ## What this is
 
@@ -72,6 +72,45 @@ Planned, same package unless noted:
 - `HudList`: corner-of-screen list of tracked Pokémon with distance and a direction arrow.
 - `DiscordNotifier`: async, rate-limited webhook sender.
 
+## How it works
+
+Reference for me: the theory behind the mod, in the order things happen. Keep it up to date as steps land.
+
+### Build time: Gradle and Loom
+
+Gradle is the build tool. Loom is a Gradle plugin from Fabric that:
+
+1. Downloads Minecraft 1.21.1.
+2. Applies mappings. Shipped Minecraft has scrambled names like `brc`. Mappings turn them into readable names like `Minecraft` or `Entity`, so we can write code against them. This project uses Mojang's official mappings, the same names Cobblemon's source uses.
+3. Compiles our code, then remaps it back to the names real Minecraft installs use (Fabric's "intermediary" names), so the jar works outside the dev environment.
+
+`gradle.properties` holds every version number. `build.gradle` reads them, so updating a version means editing one line. `gradlew` (the wrapper) downloads the right Gradle version, and `settings.gradle` says where to find the Loom plugin.
+
+There are two halves to the project: build-time files (everything Gradle reads) and runtime files (what ends up in the jar, under `src/main`).
+
+### Runtime: from game start to a glow
+
+1. **Fabric Loader starts** before Minecraft and reads `fabric.mod.json` from every mod jar.
+2. **`fabric.mod.json` tells it** the mod's ID, that it is client-only (`"environment": "client"`), what it needs (`depends`), which mixin config to apply (`mixins`), and which class to start (`entrypoints.client`).
+3. **The entrypoint runs.** Loader creates `CobblemonAssistant`, which loads `LegendaryList`, and calls `onInitializeClient()` once. This is our `main`.
+4. **We register for an event.** Rather than looping ourselves, we hand Fabric API a callback: `ClientTickEvents.END_CLIENT_TICK.register(this::onTick)`. The game runs at 20 ticks per second, and our `onTick` now runs at the end of every one.
+5. **`onTick` does the work.** In a menu (`client.level == null`) it resets the scanner. Otherwise, once a second, it asks `PokemonScanner` for new sightings and logs them.
+6. **`PokemonScanner` reads synced data.** For each `PokemonEntity` in `client.level.entitiesForRendering()`, it reads the values the server syncs for rendering (species ID, aspects such as `shiny`, alpha, label level, owner) into a `Sighting`. `classify` gives each wild one its highest-priority category, or none. A set of UUIDs it has already seen makes sure each Pokémon is reported once.
+7. **`GlowTracker` is rebuilt every scan.** It maps entity IDs to categories for the Pokémon in range, so one that is caught or leaves drops out within a second.
+8. **The mixins draw the glow.** For each entity it draws, Minecraft asks `shouldEntityAppearGlowing`, then `getTeamColor` for the outline colour. Our mixins answer both from `GlowTracker`, and Minecraft draws the outline through walls itself. A third hook, on `shouldRenderAtSqrDistance`, stops Minecraft from skipping small tracked Pokémon that are far away.
+
+### Concepts worth knowing
+
+- **Client vs server.** Even in single-player, a server runs the world and the client only displays it. The client knows only what the server sends: entities within tracking range, walls or not. That's why a glow can show Pokémon behind walls: the client already has them.
+- **Ticks.** The game loop runs 20 times a second. Anything we do on a tick must be quick, or the game stutters. Slow work, such as network calls to Discord, has to go on another thread (step 7).
+- **Events and callbacks.** Fabric API puts hooks into Minecraft and lets mods register functions to run there, so we rarely need to patch Minecraft ourselves.
+- **Mixins.** Where no event exists, a mixin edits a Minecraft class as Fabric Loader loads it. Its methods are merged into the target class, so inside `EntityMixin`, `this` really is the `Entity`. The compiler doesn't know that, which is why we cast through `Object`. `@Inject` at `HEAD` runs our code first, and `cir.setReturnValue(...)` returns early with our answer. Doing nothing lets the vanilla method carry on. Keep mixins tiny: they run inside Minecraft's own code.
+- **Registries and IDs.** Minecraft names every entity type, item and block with a `namespace:path` ID, such as `minecraft:cow`. Cobblemon names species the same way: `cobblemon:pikachu`.
+
+### Explaining it in 30 seconds
+
+> It's a client-only Fabric mod. Fabric Loader reads `fabric.mod.json`, finds our entrypoint class and calls its init method. That registers a callback on the client tick event, so 20 times a second we get control. Once a second we read the client's copy of the world, which holds every entity the server has sent us, and note which Pokémon are rare. Two small mixins then tell Minecraft to draw its own glowing outline around those, in a colour per category. Gradle with the Loom plugin builds it: Loom fetches Minecraft, maps its obfuscated names to readable ones for development, and remaps our jar back for real installs.
+
 ## Roadmap
 
 1. **Scaffold and entity logger.** Done.
@@ -87,7 +126,7 @@ Planned, same package unless noted:
 6. **HUD list.** Using `fabric-rendering-v1`'s `HudRenderCallback`, draw a short list in a screen corner of the Pokémon in `GlowTracker`, nearest first and capped at about 5. Each line is coloured by its category, and shows the species name, distance in blocks, and an arrow for its direction relative to where the player is facing, e.g. `★ Pikachu · 54m ↗`. Add a config toggle and corner position, and expose them in the settings screen. Keep the per-frame work trivial: precompute the list during the scan and only format and draw in the callback. Done when a shiny behind you shows in the list with the right distance and arrow.
 7. **Discord notifications.** `DiscordNotifier` POSTs `{"content": "..."}` to the webhook from a background thread, with a queue and a simple rate limit, for new sightings in categories with notify enabled. Include species, category, level and coordinates. Done when a spawned shiny sends exactly one message.
 
-After each step: update the README status table, bump `mod_version`, and suggest a commit and PR.
+After each step: update the README (features and roadmap table) and "How it works" here, bump `mod_version`, and suggest a commit and PR.
 
 ## Technical notes and gotchas
 
@@ -109,4 +148,21 @@ After each step: update the README status table, bump `mod_version`, and suggest
 
 ## Git
 
-Branch per step (`feat/pokemon-scanner`, `feat/glow` (steps 3 and 3.1), `feat/config`, `feat/settings-screen`, `feat/hud-list`, `feat/discord`), with short imperative commit messages. Use the PR template in `.github/`, and squash-merge into `main`. Full guidance is in `README.md`.
+This is a solo project, so the aim isn't process for its own sake: keep a history I can read back, and a `main` that always builds.
+
+**Branches and PRs**
+1. Branch from `main` for each step or fix: `feat/pokemon-scanner`, `feat/glow` (steps 3 and 3.1), `feat/config`, `feat/settings-screen`, `feat/hud-list`, `feat/discord`.
+2. Commit as you go. Small messy commits are fine on a branch.
+3. Push and open a PR into `main`, filling in `.github/pull_request_template.md`.
+4. Read the diff on GitHub as if someone else wrote it. This is where most problems get caught.
+5. Squash and merge, so `main` gets one clean commit per step. Delete the branch afterwards.
+
+**Commits**
+- One logical change per commit. "Add glow tracker" is one commit. "Add glow tracker, rename scanner, bump Fabric API" is three.
+- Each commit on `main` should at least compile, so `git bisect` and rollbacks stay useful.
+- Short imperative subject (under about 60 characters), a blank line, then *why* if it isn't obvious. A type prefix (`feat:`, `fix:`, `docs:`, `build:`, `refactor:`) is optional.
+- Check `git diff --staged` before committing, for stray debug logs, accidental files and secrets. If a webhook URL ever gets pushed, delete the webhook in Discord and make a new one.
+
+**Versions**
+- Bump `mod_version` in `gradle.properties` when a step lands: step 4 → `0.4.0`, a fix or sub-step → `0.3.1`.
+- Tag it (`git tag v0.4.0`, then `git push --tags`) and, for a download, attach the jar from `build/libs/` to a GitHub release.
