@@ -2,6 +2,7 @@ package io.github.technicpotato.cobblemonassistant;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +25,7 @@ public class CobblemonAssistant implements ClientModInitializer {
 	@Override
 	public void onInitializeClient() {
 		LOG.info("Cobblemon Assistant loaded");
+		Config.load(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"));
 		// Ask Fabric to call onTick at the end of every client tick.
 		ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
 	}

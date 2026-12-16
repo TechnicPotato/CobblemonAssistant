@@ -2,18 +2,20 @@ package io.github.technicpotato.cobblemonassistant;
 
 /**
  * Why a Pokémon is interesting. Declared in priority order: a shiny legendary is SHINY.
- * Colours are 0xRRGGBB. Both values are hard-coded until the config file (step 4).
+ * CUSTOM is the player's own list of species.
+ * These are only the defaults, with colours as 0xRRGGBB. Ask Config for the player's settings.
  */
 public enum Category {
+	CUSTOM(0x40E0FF, true),     // cyan
 	SHINY(0xFFD700, true),      // gold
 	LEGENDARY(0xB44CFF, true),  // purple
 	ALPHA(0xFF4040, true);      // red
 
-	public final int color;
-	public final boolean enabled;
+	public final int defaultColor;
+	public final boolean defaultEnabled;
 
-	Category(int color, boolean enabled) {
-		this.color = color;
-		this.enabled = enabled;
+	Category(int defaultColor, boolean defaultEnabled) {
+		this.defaultColor = defaultColor;
+		this.defaultEnabled = defaultEnabled;
 	}
 }

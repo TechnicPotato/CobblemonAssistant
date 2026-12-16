@@ -104,9 +104,10 @@ public class PokemonScanner {
 	/** The highest-priority enabled category this Pokémon fits, or null if none. */
 	private Category classify(Sighting sighting) {
 		if (!sighting.wild()) return null;
-		if (Category.SHINY.enabled && sighting.shiny()) return Category.SHINY;
-		if (Category.LEGENDARY.enabled && legendaries.contains(sighting.species())) return Category.LEGENDARY;
-		if (Category.ALPHA.enabled && sighting.alpha()) return Category.ALPHA;
+		if (Config.enabled(Category.CUSTOM) && Config.isCustom(sighting.species())) return Category.CUSTOM;
+		if (Config.enabled(Category.SHINY) && sighting.shiny()) return Category.SHINY;
+		if (Config.enabled(Category.LEGENDARY) && legendaries.contains(sighting.species())) return Category.LEGENDARY;
+		if (Config.enabled(Category.ALPHA) && sighting.alpha()) return Category.ALPHA;
 		return null;
 	}
 }

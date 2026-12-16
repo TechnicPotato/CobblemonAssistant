@@ -7,6 +7,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import io.github.technicpotato.cobblemonassistant.Category;
+import io.github.technicpotato.cobblemonassistant.Config;
 import io.github.technicpotato.cobblemonassistant.GlowTracker;
 
 /** Picks the outline colour of tracked Pokémon, and keeps them drawn at any distance. */
@@ -21,7 +22,7 @@ public class EntityMixin {
 		Entity self = (Entity) (Object) this;
 		Category category = GlowTracker.get(self.getId());
 		if (category != null) {
-			cir.setReturnValue(category.color);
+			cir.setReturnValue(Config.color(category));
 		}
 	}
 
