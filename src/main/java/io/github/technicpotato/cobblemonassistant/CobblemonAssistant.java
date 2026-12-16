@@ -19,7 +19,7 @@ public class CobblemonAssistant implements ClientModInitializer {
 	private static final int SCAN_INTERVAL_TICKS = 20;
 	private int ticksSinceScan = 0;
 
-	private final PokemonScanner scanner = new PokemonScanner();
+	private final PokemonScanner scanner = new PokemonScanner(LegendaryList.load());
 
 	@Override
 	public void onInitializeClient() {
@@ -39,13 +39,13 @@ public class CobblemonAssistant implements ClientModInitializer {
 		if (++ticksSinceScan < SCAN_INTERVAL_TICKS) return;
 		ticksSinceScan = 0;
 
-		for (PokemonScanner.Sighting s : scanner.scan(client.level)) {
-			LOG.info("Spotted {}{} lv{} at {} {}",
-					s.shiny() ? "SHINY " : "",
+		for (PokemonScanner.Match match : scanner.scan(client.level)) {
+			PokemonScanner.Sighting s = match.sighting();
+			LOG.info("Spotted {} {} lv{} at {}",
+					match.category(),
 					s.species(),
 					s.level(),
-					s.pos().toShortString(),
-					s.wild() ? "(wild)" : "(owned)");
+					s.pos().toShortString());
 		}
 	}
 }

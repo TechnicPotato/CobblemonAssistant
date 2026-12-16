@@ -1,17 +1,19 @@
 # Cobblemon Assistant
 
-A small client-side Fabric mod for Minecraft 1.21.1, built for COBBLEVERSE (Cobblemon 1.8). It makes wild shiny and legendary Pokémon glow through walls, lets you add your own species to track and pick the glow colours in game, and sends Discord notifications for new sightings.
+A small client-side Fabric mod for Minecraft 1.21.1, built for COBBLEVERSE (Cobblemon 1.8). It makes wild shiny, legendary and alpha Pokémon glow through walls, lets you add your own species to track and pick the glow colours in game, shows a small on-screen list of tracked Pokémon nearby, and sends Discord notifications for new sightings.
 
-Status: step 2 of 6. It scans once a second and logs each wild shiny Pokémon the first time the client sees it.
+Status: step 3.1 of 7. Wild shinies glow gold, legendaries (including mythicals, Ultra Beasts and Paradox Pokémon) purple and alphas red, through walls and for as long as the server sends them to your client (about 80 blocks). If several apply, shiny wins, then legendary. Each one is also logged the first time the client sees it.
 
 | Step | What it adds | Status |
 |---|---|---|
 | 1 | Mod loads, entity logger | Done |
 | 2 | Recognise Pokémon (species, shiny) using Cobblemon | Done |
-| 3 | Shiny and legendary Pokémon glow through walls | Next |
-| 4 | Config file: glow colours, toggles, custom species list | Planned |
+| 3 | Shiny, legendary and alpha Pokémon glow through walls | Done |
+| 3.1 | Glow reaches full tracking range (~80 blocks), not just render distance | Done |
+| 4 | Config file: glow colours, toggles, custom species list | Next |
 | 5 | In-game settings screen (keybind) | Planned |
-| 6 | Discord notifications | Planned |
+| 6 | HUD list of tracked Pokémon (distance, direction) | Planned |
+| 7 | Discord notifications | Planned |
 
 ## Running it
 
@@ -43,9 +45,16 @@ CobblemonAssistant/
 └── src/main/
     ├── java/io/github/technicpotato/cobblemonassistant/
     │   ├── CobblemonAssistant.java   entrypoint: wires things up, runs the scan every second
-    │   └── PokemonScanner.java       finds wild shinies and reports each one once
+    │   ├── PokemonScanner.java       finds Pokémon, sorts them into categories, reports each once
+    │   ├── Category.java             shiny, legendary, alpha: colour and on/off for each
+    │   ├── LegendaryList.java        which species are legendary, read from Cobblemon's jar
+    │   ├── GlowTracker.java          which entities should glow right now
+    │   └── mixin/                    edits to Minecraft's own code
+    │       ├── MinecraftMixin.java   should this entity glow?
+    │       └── EntityMixin.java      in which colour? Also keeps it drawn from far away
     └── resources/
-        └── fabric.mod.json           the mod's ID card for Fabric Loader
+        ├── fabric.mod.json                  the mod's ID card for Fabric Loader
+        └── cobblemonassistant.mixins.json   tells Fabric Loader which mixins to apply
 ```
 
 There are two halves: build-time files (everything Gradle reads) and runtime files (what ends up in the jar, under `src/main`).
@@ -62,20 +71,23 @@ Gradle is the build tool. Loom is a Gradle plugin from Fabric that:
 
 `gradle.properties` holds every version number. `build.gradle` reads them, so updating a version means editing one line.
 
-### Runtime: from game start to a log line
+### Runtime: from game start to a glow
 
 1. **Fabric Loader starts** before Minecraft and reads `fabric.mod.json` from every mod jar.
 2. **`fabric.mod.json` tells it** the mod's ID, that it is client-only (`"environment": "client"`), what it needs (`depends`), and which class to start (`entrypoints.client`).
 3. **The entrypoint runs.** Loader creates `CobblemonAssistant` and calls `onInitializeClient()` once. This is our `main`.
 4. **We register for an event.** Rather than looping ourselves, we hand Fabric API a callback: `ClientTickEvents.END_CLIENT_TICK.register(this::onTick)`. The game runs at 20 ticks per second, and our `onTick` now runs at the end of every one.
 5. **`onTick` does the work.** In a menu (`client.level == null`) it resets the scanner. Otherwise, once a second, it asks `PokemonScanner` for new sightings and logs them.
-6. **`PokemonScanner` reads synced data.** For each `PokemonEntity` in `client.level.entitiesForRendering()`, it reads the values the server syncs for rendering (species ID, aspects such as `shiny`, label level, owner) into a `Sighting`. A set of UUIDs it has already seen makes sure each Pokémon is checked once, and `isInteresting` picks which ones to report (wild shinies).
+6. **`PokemonScanner` reads synced data.** For each `PokemonEntity` in `client.level.entitiesForRendering()`, it reads the values the server syncs for rendering (species ID, aspects such as `shiny`, alpha, label level, owner) into a `Sighting`. `classify` gives each wild one its highest-priority category, or none. A set of UUIDs it has already seen makes sure each Pokémon is reported once.
+7. **`GlowTracker` is rebuilt every scan.** It maps entity IDs to categories for the Pokémon in range, so one that is caught or leaves drops out within a second.
+8. **The mixins draw the glow.** For each entity it draws, Minecraft asks `shouldEntityAppearGlowing`, then `getTeamColor` for the outline colour. Our mixins answer both from `GlowTracker`, and Minecraft draws the outline through walls itself. A third hook, on `shouldRenderAtSqrDistance`, stops Minecraft from skipping small tracked Pokémon that are far away.
 
 ### Concepts worth knowing
 
 - **Client vs server.** Even in single-player, a server runs the world and the client only displays it. The client knows only what the server sends: entities within tracking range, walls or not. That's why a glow can show Pokémon behind walls: the client already has them.
-- **Ticks.** The game loop runs 20 times a second. Anything we do on a tick must be quick, or the game stutters. Slow work, such as network calls to Discord, has to go on another thread (step 4).
-- **Events and callbacks.** Fabric API puts hooks into Minecraft and lets mods register functions to run there, so we don't patch Minecraft ourselves.
+- **Ticks.** The game loop runs 20 times a second. Anything we do on a tick must be quick, or the game stutters. Slow work, such as network calls to Discord, has to go on another thread (step 7).
+- **Events and callbacks.** Fabric API puts hooks into Minecraft and lets mods register functions to run there, so we rarely need to patch Minecraft ourselves.
+- **Mixins.** Where no event exists, a mixin edits a Minecraft class as Fabric Loader loads it. Its methods are merged into the target class, so inside `EntityMixin`, `this` really is the `Entity`. Keep them tiny: they run inside Minecraft's own code.
 - **Registries and IDs.** Minecraft names every entity type, item and block with a `namespace:path` ID, such as `minecraft:cow` or `cobblemon:pokemon`. `BuiltInRegistries.ENTITY_TYPE.getKey(...)` turns a type into its ID.
 
 ### Explaining it in 30 seconds
@@ -87,10 +99,11 @@ Gradle is the build tool. Loom is a Gradle plugin from Fabric that:
 As steps land, `CobblemonAssistant.java` stays a thin entrypoint that wires things together, and each job gets its own class:
 
 - `PokemonScanner` (step 2) finds Pokémon and remembers which ones it already reported.
-- `Category`, `LegendaryList` and `GlowTracker` (step 3) decide which Pokémon glow and in which colour. Two small **mixins** hook Minecraft's own glow check and outline colour, because Fabric API has no event for that.
+- `Category`, `LegendaryList` and `GlowTracker` (step 3) decide which Pokémon glow and in which colour. Small **mixins** hook Minecraft's own glow check and outline colour (and, since step 3.1, its render-distance check), because Fabric API has no event for that.
 - `Config` (step 4) holds colours, toggles, the custom species list and the webhook URL, in `config/cobblemonassistant.json`.
 - `SettingsScreen` (step 5) is the in-game interface for editing that config, opened by a keybind.
-- `DiscordNotifier` (step 6) sends webhooks off the game thread, with rate limiting.
+- `HudList` (step 6) draws a small corner list of tracked Pokémon with distance and direction.
+- `DiscordNotifier` (step 7) sends webhooks off the game thread, with rate limiting.
 
 One class per job keeps each file small enough to explain on its own.
 

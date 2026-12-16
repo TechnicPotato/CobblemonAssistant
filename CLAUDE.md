@@ -6,10 +6,11 @@ Context for Claude Code working in this repo. Read `README.md` too: it explains 
 
 Cobblemon Assistant: a small **client-only** Fabric mod. It scans the Pokémon the server has sent to the client and:
 
-1. Makes wild shiny and legendary Pokémon **glow through walls**.
+1. Makes wild shiny, legendary and alpha Pokémon **glow through walls**.
 2. Lets the player add their own species to track (a **custom list**), set through an in-game screen.
-3. Lets the player **pick the glow colour** for each category: Custom, Shiny, Legendary, and Alpha (Alpha is off by default).
-4. Sends **Discord notifications** for new sightings.
+3. Lets the player **pick the glow colour** for each category: Custom, Shiny, Legendary, and Alpha (all on by default).
+4. Shows a small **HUD list** of tracked Pokémon nearby with distance and direction, which covers ones behind you or off-screen.
+5. Sends **Discord notifications** for new sightings.
 
 Behaviour decisions (made by me, don't change without asking):
 - Only **wild** Pokémon (no owner) glow or notify.
@@ -55,30 +56,36 @@ build.gradle, gradle.properties, settings.gradle   build config; versions live i
 src/main/resources/fabric.mod.json                 mod metadata, client entrypoint, dependencies
 src/main/java/io/github/technicpotato/cobblemonassistant/
   CobblemonAssistant.java   entrypoint (ClientModInitializer); registers events, logs results
-  PokemonScanner.java       finds PokemonEntity, reads synced data into a Sighting, dedupes by UUID
+  PokemonScanner.java       finds PokemonEntity, reads synced data into a Sighting, classifies it, dedupes by UUID
+  Category.java             enum SHINY, LEGENDARY, ALPHA in priority order; hard-coded colour and enabled flag
+  LegendaryList.java        species with a legendary-type label (see above), read from Cobblemon's jar at startup
+  GlowTracker.java          entity ID -> Category for Pokémon in range; replaced every scan, read by the mixins
+  mixin/MinecraftMixin.java should this entity glow?
+  mixin/EntityMixin.java    in which colour? Also lifts the render-distance cut-off for tracked Pokémon
+src/main/resources/cobblemonassistant.mixins.json  mixin config
 ```
 
 Planned, same package unless noted:
-- `Category`: enum `CUSTOM, SHINY, LEGENDARY, ALPHA`, in priority order.
-- `LegendaryList`: which species count as legendary (see the gotchas).
-- `GlowTracker`: entity ID → `Category` for Pokémon currently in range. Rebuilt every scan, read by the mixins every frame.
-- `mixin/` package: `MinecraftMixin` (should this entity glow?) and `EntityMixin` (what colour).
+- `Category.CUSTOM`: added in step 4, with the highest priority.
 - `Config`: Gson-backed `cobblemonassistant.json` (toggles, colours, custom species, webhook URL, which categories notify).
 - `SettingsScreen`: the in-game interface, opened by a keybind.
+- `HudList`: corner-of-screen list of tracked Pokémon with distance and a direction arrow.
 - `DiscordNotifier`: async, rate-limited webhook sender.
 
 ## Roadmap
 
 1. **Scaffold and entity logger.** Done.
 2. **Recognise Pokémon.** Done: `PokemonScanner` logs each new wild shiny once (dedupe by UUID for the session, reset on leaving the world).
-3. **Glow through walls (shiny + legendary).**
+3. **Glow through walls (shiny, legendary, alpha).** Done.
    - Add `Category`, `LegendaryList` and alpha detection (`PokemonEntity.getIS_ALPHA()`). The scanner classifies every wild Pokémon in range each scan (highest-priority category or none) and rebuilds `GlowTracker`. New sightings are still logged once.
    - Mixins: `Minecraft#shouldEntityAppearGlowing(Entity)` returns true for tracked entities, and `Entity#getTeamColor()` returns the category colour for them. Vanilla's outline pass draws glowing entities through walls. Verify both method names with `genSources` before writing them.
-   - Colours are hard-coded defaults for now. Alpha is off.
+   - Colours are hard-coded defaults for now: shiny gold, legendary purple, alpha red. All three are on.
    - Done when, in Cobbleverse, a spawned shiny and a spawned legendary each glow in their own colour through a wall, and stop glowing when they leave range or are caught.
+3.1. **Glow range.** Done. Inject into `Entity#shouldRenderAtSqrDistance(double)` (in `EntityMixin`) so that entities in `GlowTracker` always pass the render-distance check. Without it, vanilla stops rendering an entity, and so its glow, at about its average hitbox side × 64 blocks × the Entity Distance setting: around 32 blocks for a 0.5-block Pokémon, well inside the ~80-block tracking range. `PokemonEntity` overrides this method but calls `super` when it has no passengers, so the `Entity` mixin applies to wild Pokémon. Verify the signature with `genSources`. Done when a small spawned shiny (for example Pikachu) still glows from about 60 blocks away. If Entity Culling or shaders turn out to break the glow, stop and tell me: the HUD list (step 6) may need to come earlier.
 4. **Config file and custom list.** `Config` loads and saves `cobblemonassistant.json` in `FabricLoader.getInstance().getConfigDir()`, creating it with defaults on first run. It holds per-category enabled and colour (hex), the custom species list, notify toggles, and the webhook URL (empty by default). The glow reads colours and toggles from it, and adds the Custom category. Done when editing the file and relaunching changes colours and adds a custom species.
 5. **In-game settings screen.** A keybind (`fabric-key-binding-api-v1`) opens a vanilla `Screen` to add and remove custom species (validated against `PokemonSpecies`), toggle categories, including Alpha, and edit each colour as hex with a preview swatch. Saving writes the config and applies it immediately. Done when everything from step 4 can be done in game without touching the file.
-6. **Discord notifications.** `DiscordNotifier` POSTs `{"content": "..."}` to the webhook from a background thread, with a queue and a simple rate limit, for new sightings in categories with notify enabled. Include species, category, level and coordinates. Done when a spawned shiny sends exactly one message.
+6. **HUD list.** Using `fabric-rendering-v1`'s `HudRenderCallback`, draw a short list in a screen corner of the Pokémon in `GlowTracker`, nearest first and capped at about 5. Each line is coloured by its category, and shows the species name, distance in blocks, and an arrow for its direction relative to where the player is facing, e.g. `★ Pikachu · 54m ↗`. Add a config toggle and corner position, and expose them in the settings screen. Keep the per-frame work trivial: precompute the list during the scan and only format and draw in the callback. Done when a shiny behind you shows in the list with the right distance and arrow.
+7. **Discord notifications.** `DiscordNotifier` POSTs `{"content": "..."}` to the webhook from a background thread, with a queue and a simple rate limit, for new sightings in categories with notify enabled. Include species, category, level and coordinates. Done when a spawned shiny sends exactly one message.
 
 After each step: update the README status table, bump `mod_version`, and suggest a commit and PR.
 
@@ -95,10 +102,11 @@ After each step: update the README status table, bump `mod_version`, and suggest
 - **Discord:** webhooks rate-limit (roughly 5 requests per 2 seconds), so queue and throttle. Never log or print the webhook URL.
 - **Secrets:** the webhook URL lives only in the config file in the instance's `config/` folder. Never hard-code it, and never write it to a tracked file.
 - **Legendary labels aren't synced to clients.** Cobblemon's `Species.encode` (the species data sent to clients) doesn't include `labels`. In single-player they happen to be present, but on a server they'd be empty. So `LegendaryList` should read the labels from Cobblemon's own bundled species files (`data/cobblemon/species/**.json`, via `FabricLoader.getInstance().getModContainer("cobblemon")` and `findPath`) once at startup, rather than relying on `PokemonSpecies` labels.
+- **Two different ranges:** the client knows Pokémon within the server's tracking range. Cobblemon leaves `POKEMON` at the vanilla default of 5 chunks (~80 blocks), further capped by `entity-broadcast-range-percentage` and view distance. Separately, vanilla only renders an entity within about its average hitbox side × 64 blocks × the Entity Distance setting. The glow is drawn with the entity, so it would obey that render range too; `EntityMixin` lifts it for tracked Pokémon. Cobblemon's own name label is stricter still: within 64 blocks, and only while you look at the Pokémon. Nothing beyond tracking range is ever known to the client.
 - **Glow hooks:** there's no Fabric event for "should this entity glow", hence the mixins. `shouldEntityAppearGlowing` and `getTeamColor` are called every frame for every visible entity, so the mixins must do a cheap map lookup (`GlowTracker`), never a scan.
-- **Glow risks to test in Cobbleverse:** *Entity Culling* (in the pack) skips entities it thinks you can't see, which could hide outlines behind walls. Shader packs (Iris and Complementary are in the pack) may draw outlines differently or not at all. Test with shaders on and off, and if Entity Culling hides the glow, check its config or API for an exception before writing a workaround.
+- **Glow risks to test in Cobbleverse:** shader packs (Iris and Complementary are in the pack) may draw outlines differently or not at all, so test with shaders on and off. *Entity Culling* (also in the pack) isn't a problem: it calls `shouldEntityAppearGlowing` itself and never culls glowing entities.
 - **Release behaviour:** entity outlines are a vanilla feature (the Glowing effect, spectator highlighting), so this is client-only rendering. It's still an ESP-style feature: fine in single-player, but a server may forbid it.
 
 ## Git
 
-Branch per step (`feat/pokemon-scanner`, `feat/glow`, `feat/config`, `feat/settings-screen`, `feat/discord`), with short imperative commit messages. Use the PR template in `.github/`, and squash-merge into `main`. Full guidance is in `README.md`.
+Branch per step (`feat/pokemon-scanner`, `feat/glow` (steps 3 and 3.1), `feat/config`, `feat/settings-screen`, `feat/hud-list`, `feat/discord`), with short imperative commit messages. Use the PR template in `.github/`, and squash-merge into `main`. Full guidance is in `README.md`.
