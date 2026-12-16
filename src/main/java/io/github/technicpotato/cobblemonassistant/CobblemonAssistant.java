@@ -1,28 +1,25 @@
 package io.github.technicpotato.cobblemonassistant;
 
-import java.util.Map;
-import java.util.TreeMap;
-
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.Entity;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Entry point. Fabric Loader finds this class through "entrypoints.client" in fabric.mod.json
- * and calls onInitializeClient() once while the game starts.
+ * and calls onInitializeClient() once while the game starts. It only wires things together;
+ * each job lives in its own class.
  */
 public class CobblemonAssistant implements ClientModInitializer {
 	public static final String MOD_ID = "cobblemonassistant";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
 
-	// The game runs at 20 ticks per second, so 100 ticks = one scan every 5 seconds.
-	private static final int SCAN_INTERVAL_TICKS = 100;
+	// The game runs at 20 ticks per second, so 20 ticks = one scan per second.
+	private static final int SCAN_INTERVAL_TICKS = 20;
 	private int ticksSinceScan = 0;
+
+	private final PokemonScanner scanner = new PokemonScanner();
 
 	@Override
 	public void onInitializeClient() {
@@ -32,20 +29,23 @@ public class CobblemonAssistant implements ClientModInitializer {
 	}
 
 	private void onTick(Minecraft client) {
-		// level is null while you're in menus; there is nothing to scan.
-		if (client.level == null) return;
+		// level is null while you're in menus. Leaving a world is also the moment to
+		// forget what we've seen, so a new world or server starts fresh.
+		if (client.level == null) {
+			scanner.reset();
+			return;
+		}
 
 		if (++ticksSinceScan < SCAN_INTERVAL_TICKS) return;
 		ticksSinceScan = 0;
 
-		// Every entity the server has sent us, walls or not. Count them by type ID,
-		// e.g. "minecraft:cow" or "cobblemon:pokemon".
-		Map<ResourceLocation, Integer> counts = new TreeMap<>();
-		for (Entity entity : client.level.entitiesForRendering()) {
-			ResourceLocation typeId = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
-			counts.merge(typeId, 1, Integer::sum);
+		for (PokemonScanner.Sighting s : scanner.scan(client.level)) {
+			LOG.info("Spotted {}{} lv{} at {} {}",
+					s.shiny() ? "SHINY " : "",
+					s.species(),
+					s.level(),
+					s.pos().toShortString(),
+					s.wild() ? "(wild)" : "(owned)");
 		}
-
-		LOG.info("Client sees: {}", counts);
 	}
 }

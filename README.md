@@ -1,26 +1,35 @@
 # Cobblemon Assistant
 
-A small client-side Fabric mod for Minecraft 1.21.1, built for Cobblemon Academy 2.0 and COBBLEVERSE (both Cobblemon 1.7.x). It watches the entities the server sends to your client and the chat you receive, and will send Discord notifications for things you care about.
+A small client-side Fabric mod for Minecraft 1.21.1, built for COBBLEVERSE (Cobblemon 1.8). It makes wild shiny and legendary Pokémon glow through walls, lets you add your own species to track and pick the glow colours in game, and sends Discord notifications for new sightings.
 
-Status: step 1 of 4. It logs the entity types the client can see every 5 seconds.
+Status: step 2 of 6. It scans once a second and logs each wild shiny Pokémon the first time the client sees it.
 
 | Step | What it adds | Status |
 |---|---|---|
 | 1 | Mod loads, entity logger | Done |
-| 2 | Recognise Pokémon (species, shiny) using Cobblemon | Next |
-| 3 | Chat parsing | Planned |
-| 4 | Discord webhook and config file | Planned |
+| 2 | Recognise Pokémon (species, shiny) using Cobblemon | Done |
+| 3 | Shiny and legendary Pokémon glow through walls | Next |
+| 4 | Config file: glow colours, toggles, custom species list | Planned |
+| 5 | In-game settings screen (keybind) | Planned |
+| 6 | Discord notifications | Planned |
 
 ## Running it
 
 Needs two JDKs installed: **Java 25** (Gradle and Loom run on it; Gradle picks it automatically via `gradle/gradle-daemon-jvm.properties`) and **Java 21** (the game runs on it, like a real 1.21.1 install).
 
 ```
-.\gradlew.bat runClient   # starts a test Minecraft with the mod loaded
-.\gradlew.bat build       # produces build/libs/cobblemon-assistant-<version>.jar
+.\gradlew.bat build             # produces build/libs/cobblemon-assistant-<version>.jar
+.\gradlew.bat deployToInstance  # builds and copies the jar into your Cobbleverse mods folder
 ```
 
-The first run downloads Gradle and Minecraft and takes a few minutes. The test game lives in `run/`, which git ignores.
+Testing happens in a real Cobbleverse instance, not Loom's `runClient` test game. The mod needs Cobblemon, and Cobblemon can't run in `runClient`: its Kotlin reflection breaks when Loom renames classes for development. Point `deployToInstance` at it once, in your personal `C:\Users\<you>\.gradle\gradle.properties`:
+
+```
+cobblemonassistant.modsDir=C:\\Users\\<you>\\AppData\\Roaming\\PrismLauncher\\instances\\<instance>\\minecraft\\mods
+```
+
+Then run `deployToInstance` and launch the instance from Prism. It only replaces `cobblemon-assistant-*.jar` and leaves every other mod alone.
+
 
 ## Project layout
 
@@ -33,7 +42,8 @@ CobblemonAssistant/
 ├── gradle/wrapper/         the wrapper's jar and the Gradle version it uses
 └── src/main/
     ├── java/io/github/technicpotato/cobblemonassistant/
-    │   └── CobblemonAssistant.java   all the mod's code (for now)
+    │   ├── CobblemonAssistant.java   entrypoint: wires things up, runs the scan every second
+    │   └── PokemonScanner.java       finds wild shinies and reports each one once
     └── resources/
         └── fabric.mod.json           the mod's ID card for Fabric Loader
 ```
@@ -58,27 +68,29 @@ Gradle is the build tool. Loom is a Gradle plugin from Fabric that:
 2. **`fabric.mod.json` tells it** the mod's ID, that it is client-only (`"environment": "client"`), what it needs (`depends`), and which class to start (`entrypoints.client`).
 3. **The entrypoint runs.** Loader creates `CobblemonAssistant` and calls `onInitializeClient()` once. This is our `main`.
 4. **We register for an event.** Rather than looping ourselves, we hand Fabric API a callback: `ClientTickEvents.END_CLIENT_TICK.register(this::onTick)`. The game runs at 20 ticks per second, and our `onTick` now runs at the end of every one.
-5. **`onTick` does the work.** It returns straight away if we're in a menu (`client.level == null`) or if fewer than 100 ticks have passed. Otherwise it walks `client.level.entitiesForRendering()`, the client's copy of every entity the server has sent, and counts them by type ID.
+5. **`onTick` does the work.** In a menu (`client.level == null`) it resets the scanner. Otherwise, once a second, it asks `PokemonScanner` for new sightings and logs them.
+6. **`PokemonScanner` reads synced data.** For each `PokemonEntity` in `client.level.entitiesForRendering()`, it reads the values the server syncs for rendering (species ID, aspects such as `shiny`, label level, owner) into a `Sighting`. A set of UUIDs it has already seen makes sure each Pokémon is checked once, and `isInteresting` picks which ones to report (wild shinies).
 
 ### Concepts worth knowing
 
-- **Client vs server.** Even in single-player, a server runs the world and the client only displays it. The client knows only what the server sends: entities within tracking range, walls or not, and chat messages.
+- **Client vs server.** Even in single-player, a server runs the world and the client only displays it. The client knows only what the server sends: entities within tracking range, walls or not. That's why a glow can show Pokémon behind walls: the client already has them.
 - **Ticks.** The game loop runs 20 times a second. Anything we do on a tick must be quick, or the game stutters. Slow work, such as network calls to Discord, has to go on another thread (step 4).
 - **Events and callbacks.** Fabric API puts hooks into Minecraft and lets mods register functions to run there, so we don't patch Minecraft ourselves.
 - **Registries and IDs.** Minecraft names every entity type, item and block with a `namespace:path` ID, such as `minecraft:cow` or `cobblemon:pokemon`. `BuiltInRegistries.ENTITY_TYPE.getKey(...)` turns a type into its ID.
 
 ### Explaining it in 30 seconds
 
-> It's a client-only Fabric mod. Fabric Loader reads `fabric.mod.json`, finds our entrypoint class and calls its init method. That registers a callback on the client tick event, so 20 times a second we get control. Every few seconds we read the client's copy of the world, which holds every entity the server has sent us, and act on what's there. Gradle with the Loom plugin builds it: Loom fetches Minecraft, maps its obfuscated names to readable ones for development, and remaps our jar back for real installs.
+> It's a client-only Fabric mod. Fabric Loader reads `fabric.mod.json`, finds our entrypoint class and calls its init method. That registers a callback on the client tick event, so 20 times a second we get control. Once a second we read the client's copy of the world, which holds every entity the server has sent us, and act on what's there. Gradle with the Loom plugin builds it: Loom fetches Minecraft, maps its obfuscated names to readable ones for development, and remaps our jar back for real installs.
 
 ### Where the code is heading
 
 As steps land, `CobblemonAssistant.java` stays a thin entrypoint that wires things together, and each job gets its own class:
 
 - `PokemonScanner` (step 2) finds Pokémon and remembers which ones it already reported.
-- `ChatWatcher` (step 3) matches incoming messages.
-- `DiscordNotifier` (step 4) sends webhooks off the game thread, with rate limiting.
-- `Config` (step 4) holds the webhook URL and filters, read from `config/cobblemonassistant.json`.
+- `Category`, `LegendaryList` and `GlowTracker` (step 3) decide which Pokémon glow and in which colour. Two small **mixins** hook Minecraft's own glow check and outline colour, because Fabric API has no event for that.
+- `Config` (step 4) holds colours, toggles, the custom species list and the webhook URL, in `config/cobblemonassistant.json`.
+- `SettingsScreen` (step 5) is the in-game interface for editing that config, opened by a keybind.
+- `DiscordNotifier` (step 6) sends webhooks off the game thread, with rate limiting.
 
 One class per job keeps each file small enough to explain on its own.
 
@@ -88,7 +100,7 @@ This is a solo project, so the aim isn't process for its own sake. Keep a histor
 
 ### Commits
 
-- **One logical change per commit.** "Add chat watcher" is one commit. "Add chat watcher, rename scanner, bump Fabric API" is three.
+- **One logical change per commit.** "Add glow tracker" is one commit. "Add glow tracker, rename scanner, bump Fabric API" is three.
 - **Commit when it builds.** Each commit on `main` should at least compile, so `git bisect` and rollbacks stay useful.
 - **Message format.** A short imperative subject (under about 60 characters), a blank line, then *why* if it isn't obvious:
 
