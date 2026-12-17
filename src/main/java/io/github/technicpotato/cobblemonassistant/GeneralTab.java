@@ -40,7 +40,6 @@ class GeneralTab extends SettingsTab {
 			entry.color = text;
 			colorBox.setTextColor(Config.isColor(text) ? TEXT_OK : TEXT_INVALID);
 		});
-		// Setting the box's text runs the responder above.
 		colorBox.setValue(entry.color);
 		add(126, y + 1, colorBox);
 		add(198, y + 1, new ColorSquare(entry));
@@ -58,14 +57,13 @@ class GeneralTab extends SettingsTab {
 				.create(0, 0, 111, 20, name, (button, position) -> draft.hud = position));
 	}
 
-	/** Shows a category's current colour, or nothing while it's invalid. */
 	private static class ColorSquare extends AbstractWidget {
 		private final Config.FileCategory entry;
 
 		ColorSquare(Config.FileCategory entry) {
 			super(0, 0, 18, 18, Component.empty());
 			this.entry = entry;
-			active = false; // Not clickable, and skipped by Tab and the narrator.
+			active = false;
 		}
 
 		@Override

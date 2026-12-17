@@ -2,6 +2,10 @@
 
 A client-side Fabric mod that makes rare wild Pokémon, and any species you choose, glow through walls, so you don't walk past them. Built for [Cobblemon](https://cobblemon.com) 1.8 on Minecraft 1.21.1, and tested with the COBBLEVERSE modpack.
 
+![Two Pokémon outlined through a hillside, with the nearby list in the top left corner](docs/images/glow.png)
+
+*A shiny Abomasnow and a Chi-Yu behind a hill, with the nearby list in the top left. You can change the colours.*
+
 ## Features
 
 Wild Pokémon in these categories get a coloured outline that you can see through walls:
@@ -14,7 +18,9 @@ Wild Pokémon in these categories get a coloured outline that you can see throug
 | Alpha | Red | Any alpha |
 
 - If a Pokémon fits more than one category, the highest in the table wins, so a shiny legendary glows gold.
+- Legendaries added by other mods or datapacks aren't recognised. Add them to your Tracked list instead.
 - Press `;` in game to choose colours, switch categories off, or add your own species.
+- Trainers' Pokémon are ignored. To tell them apart, the mod also ignores any Pokémon it first sees in the middle of a battle, until a few seconds after the battle ends.
 - The glow stops when the Pokémon is caught or leaves range.
 - Each find is also written to the game log once, with its level and coordinates.
 
@@ -37,13 +43,19 @@ Range depends on what the server sends to your game, which is usually about 80 b
 
 You need:
 
-- Minecraft 1.21.1 with Fabric Loader 0.16 or newer
+- Minecraft 1.21.1 with Fabric Loader 0.17.2 or newer
 - Fabric API
 - Cobblemon 1.8.0 or newer
 
-COBBLEVERSE already includes all of these. Put the mod's jar in your `mods` folder and start the game. Only you need it: the server doesn't have to install anything.
+COBBLEVERSE already includes all of these.
 
-There's no download yet, so for now you need to build the jar yourself.
+1. Download `cobblemon-assistant-<version>.jar` from the [latest release](https://github.com/TechnicPotato/CobblemonAssistant/releases/latest).
+2. Put it in your `mods` folder, and delete any older version of this mod.
+3. Start the game, join a world and press `;` to open the settings.
+
+Only you need it: the server doesn't have to install anything.
+
+Found a bug? [Open an issue](https://github.com/TechnicPotato/CobblemonAssistant/issues) and say which versions of the mod and Cobblemon you're using. If you attach a log, use `logs/latest.log`. Don't attach your settings file, because it can contain your Discord webhook.
 
 ## Settings
 
@@ -53,8 +65,9 @@ The settings are in three tabs. Click one, or press Ctrl+Tab to go to the next.
 
 - **General:** switch each category on or off, and click a colour to use it. For any other colour, type it as `#RRGGBB`. The larger square shows your choice. You can also choose which corner the nearby list goes in, or turn it off.
 - **Species:** start typing a name and pick from the suggestions to track that Pokémon in any form. Capitals, accents, spaces and punctuation don't matter, and small typos are fine: `garados` finds Gyarados. Typing also filters the list of species you already track.
-
 - **Discord:** send finds to a Discord channel. See [Discord notifications](#discord-notifications).
+
+<img src="docs/images/species.png" width="500" alt="The Species tab, with suggestions for a half-typed name">
 
 In the species box, Up and Down choose a suggestion, Enter adds it, and Tab completes its name.
 
@@ -62,18 +75,47 @@ In the species box, Up and Down choose a suggestion, Enter adds it, and Tab comp
 
 ### Discord notifications
 
-These are off until you add a webhook, which is an address that lets the mod post in one Discord channel:
+The mod can post each new find in a Discord channel. It does this through a **webhook**: a private web address that Discord makes for one channel. You don't need a bot, and the mod never asks for your Discord login.
 
-1. In Discord, open the channel's settings and go to **Integrations > Webhooks > New Webhook**. Then choose **Copy Webhook URL**.
-2. In game, press `;`, open the **Discord** tab and paste it into the box. It shows as `****`, so it can't be read from a screenshot.
-3. Click **Send test message** and check your channel.
-4. Click **Save**.
+**1. Make the webhook in Discord**
 
-New finds are then posted with their level, distance and coordinates. You can switch messages off for each category on the same tab. To stop them all, empty the box.
+Use Discord on a computer or in a browser. You need a server where you have the **Manage Webhooks** permission, such as one you made yourself.
 
-- **Everyone in the channel can see the coordinates.**
-- **Keep the webhook address private.** Anyone who has it can post in your channel. It's stored in your settings file, so don't share that file either. If it gets out, delete the webhook in Discord and make a new one.
-- Leaving a world and coming back reports the Pokémon there again.
+1. Pick a channel, or make a private one. Everyone who can read it will see where your finds are.
+2. Hover over the channel and click the gear (**Edit Channel**).
+3. Go to **Integrations > Webhooks > New Webhook**.
+4. Click the new webhook to open it. You can change its name and picture here.
+5. Click **Copy Webhook URL**.
+
+**2. Add it to the mod**
+
+1. In a world, press `;` and open the **Discord** tab.
+2. Click the box and press Ctrl+V. The address shows as `****`, so it can't be read from a screenshot or a stream.
+3. Click **Send test message**. A message should appear in your channel.
+4. Choose which categories to send, then click **Save**.
+
+<img src="docs/images/discord_a.png" width="500" alt="The Discord tab, with the webhook address hidden">
+
+Each find then appears on a card in the category's colour:
+
+<img src="docs/images/discord_b.png" width="500" alt="Two Discord messages: a legendary Chi-Yu and a shiny Abomasnow, with levels, distances and coordinates">
+
+Pokémon found at the same moment share one message. Leaving a world and coming back reports the ones still there again.
+
+To get alerts on your phone, set that channel's notifications to **All Messages** in the Discord app.
+
+**If it doesn't work**
+
+| What you see | What to do |
+|---|---|
+| The `****` is red | It isn't a Discord webhook address. Copy it again: it starts with `https://discord.com/api/webhooks/` |
+| "Discord doesn't know this webhook" | It was deleted, or part of the address is missing. Copy it again or make a new one |
+| "Couldn't reach Discord" | Check your internet connection, or whether a firewall is blocking the game |
+| The test works, but finds don't arrive | Click **Save**, and check that the category is on in both the General and Discord tabs |
+
+**Keep the address private.** Anyone who has it can post in your channel. It's stored in `config/cobblemonassistant.json`, so don't share that file or include it in a modpack. If the address gets out, delete the webhook in Discord and make a new one.
+
+To stop all messages, empty the box and click **Save**.
 
 ### Editing the file instead
 
@@ -107,7 +149,7 @@ If the file has a mistake in it, the mod uses its default settings and says what
 
 ## Building from source
 
-Install **Java 25** (runs the build) and **Java 21** (used to compile the mod). Then, in the project folder:
+Install **Java 25**. Then, in the project folder:
 
 ```
 .\gradlew.bat build
@@ -134,20 +176,6 @@ The mod can't be tested with Gradle's `runClient`, because Cobblemon crashes the
 3. Start the game and spawn something to look at, such as `/spawnpokemon pikachu shiny`.
 
 `deployToInstance` replaces older copies of this mod and leaves your other mods alone.
-
-## Roadmap
-
-| Step | What it adds | Status |
-|---|---|---|
-| 1 | Mod loads | Done |
-| 2 | Recognises wild Pokémon | Done |
-| 3 | Shiny, legendary and alpha Pokémon glow, out to full range | Done |
-| 4 | Config file: colours, on/off switches and your own list of species | Done |
-| 5 | In-game settings screen | Done |
-| 5.1 | Colour swatches and a forgiving species search | Done |
-| 6 | On-screen list of nearby finds, with distance and direction | Done |
-| 7 | Discord notifications | Done |
-| 7.1 | Settings in tabs | Done |
 
 ## Finding your way around the code
 
@@ -176,3 +204,7 @@ The code is in `src/main/java/io/github/technicpotato/cobblemonassistant/`:
 | `mixin/` | Small hooks into Minecraft that draw the glow |
 
 [CLAUDE.md](CLAUDE.md) explains how it all works, along with the design decisions and the git workflow.
+
+## Licence
+
+[MIT](LICENSE). This is a fan-made mod. It isn't affiliated with Cobblemon, COBBLEVERSE, Mojang, Nintendo or The Pokémon Company.

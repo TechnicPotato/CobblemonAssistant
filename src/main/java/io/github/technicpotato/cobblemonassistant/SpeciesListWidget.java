@@ -38,7 +38,6 @@ class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.R
 		return width - 16;
 	}
 
-	// Vanilla's wide gap before the scrollbar doesn't fit in this narrow list.
 	@Override
 	protected int getScrollbarPosition() {
 		return getRight() - 6;

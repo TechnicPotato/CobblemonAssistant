@@ -43,6 +43,11 @@ processResources {
 	}
 }
 
+// The MIT licence has to travel with every copy. Renamed so it can't clash with another mod's.
+tasks.named('jar') {
+	from('LICENSE') { rename { 'LICENSE_cobblemon-assistant' } }
+}
+
 // Minecraft 1.21.1 and the mod target Java 21.
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 21

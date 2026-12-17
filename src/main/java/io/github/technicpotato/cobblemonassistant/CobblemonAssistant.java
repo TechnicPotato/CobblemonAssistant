@@ -13,7 +13,6 @@ import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Fabric client entrypoint; registers the scanner, HUD, settings key, and notifier. */
 public class CobblemonAssistant implements ClientModInitializer {
 	public static final String MOD_ID = "cobblemonassistant";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);

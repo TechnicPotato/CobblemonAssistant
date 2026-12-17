@@ -25,6 +25,8 @@ class SpeciesTab extends SettingsTab {
 	private static final int LIST_Y = 12;
 	private static final int MAX_SUGGESTIONS = 8;
 	private static final int ERROR_COLOR = 0xFF5555;
+	// Text boxes stop at 32 by default, which is too short for some addon IDs.
+	private static final int MAX_NAME_LENGTH = 100;
 
 	private final List<String> tracked;
 	private final SpeciesSearch search = buildSearch();
@@ -47,6 +49,7 @@ class SpeciesTab extends SettingsTab {
 			}
 		});
 		box.setHint(hint);
+		box.setMaxLength(MAX_NAME_LENGTH);
 		box.setResponder(text -> refresh());
 		add(COLUMN_WIDTH - 38, 0, Button.builder(Component.translatable("screen.cobblemonassistant.add"), button -> addSpecies())
 				.size(38, 20).build());

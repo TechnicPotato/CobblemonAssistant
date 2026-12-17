@@ -3,16 +3,23 @@
 	"id": "cobblemonassistant",
 	"version": "${version}",
 	"name": "Cobblemon Assistant",
-	"description": "Client-side helper that highlights tracked wild Pokémon.",
+	"description": "Makes rare wild Pokémon, and any species you choose, glow through walls. Includes a list of nearby finds and optional Discord notifications.",
 	"authors": ["TechnicPotato"],
+	"contact": {
+		"homepage": "https://github.com/TechnicPotato/CobblemonAssistant",
+		"sources": "https://github.com/TechnicPotato/CobblemonAssistant",
+		"issues": "https://github.com/TechnicPotato/CobblemonAssistant/issues"
+	},
+	"license": "MIT",
+	"icon": "assets/cobblemonassistant/icon.png",
 	"environment": "client",
 	"entrypoints": {
 		"client": ["io.github.technicpotato.cobblemonassistant.CobblemonAssistant"]
 	},
 	"mixins": ["cobblemonassistant.mixins.json"],
 	"depends": {
-		"fabricloader": ">=0.16.0",
-		"minecraft": "~1.21.1",
+		"fabricloader": ">=0.17.2",
+		"minecraft": "1.21.1",
 		"java": ">=21",
 		"fabric-lifecycle-events-v1": "*",
 		"fabric-key-binding-api-v1": "*",

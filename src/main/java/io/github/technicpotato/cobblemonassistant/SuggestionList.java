@@ -30,7 +30,6 @@ class SuggestionList extends AbstractWidget {
 	void show(List<SpeciesSearch.Entry> newEntries) {
 		entries = newEntries;
 		highlighted = 0;
-		// Fit the rows, so clicks on the empty space below don't count.
 		setHeight(entries.size() * ROW_HEIGHT);
 	}
 
@@ -60,7 +59,6 @@ class SuggestionList extends AbstractWidget {
 		onPick.run();
 	}
 
-	// Tab skips this: the arrow keys choose a suggestion from the box.
 	@Override
 	public ComponentPath nextFocusPath(FocusNavigationEvent event) {
 		return null;

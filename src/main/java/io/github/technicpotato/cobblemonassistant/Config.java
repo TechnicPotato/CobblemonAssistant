@@ -2,6 +2,7 @@ package io.github.technicpotato.cobblemonassistant;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -85,7 +86,6 @@ public final class Config {
 				loaded = GSON.fromJson(reader, FileContents.class);
 			} catch (IOException | JsonParseException e) {
 				fileIsBroken = true;
-				// Preserve the invalid file so it can be recovered or backed up on save.
 				// Gson ends its messages with the path to the mistake, which can include a misplaced webhook URL.
 				String reason = String.valueOf(e.getMessage()).replaceFirst("(?s) path .*", "");
 				CobblemonAssistant.LOG.error("Can't read {}, so using the default settings: {}", file, reason);
@@ -109,7 +109,6 @@ public final class Config {
 	/** Saves a draft, then starts using it. Returns false and changes nothing if it can't be saved. */
 	static boolean apply(FileContents draft) {
 		if (fileIsBroken && Files.exists(file)) {
-			// Keep the invalid source file before replacing it.
 			try {
 				Files.copy(file, file.resolveSibling(file.getFileName() + ".broken"), StandardCopyOption.REPLACE_EXISTING);
 			} catch (IOException e) {
@@ -232,7 +231,11 @@ public final class Config {
 		try {
 			Files.createDirectories(file.getParent());
 			Files.writeString(temp, GSON.toJson(toSave));
-			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			try {
+				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			} catch (AtomicMoveNotSupportedException e) {
+				Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING);
+			}
 			return true;
 		} catch (IOException e) {
 			CobblemonAssistant.LOG.error("Can't save {}: {}", file, e.toString());

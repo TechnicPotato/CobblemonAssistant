@@ -32,6 +32,7 @@ public class PokemonScanner {
 			boolean wild,
 			boolean alpha,
 			boolean legendary,
+			boolean battling,
 			BlockPos pos) {
 
 		public boolean shiny() {
@@ -39,11 +40,15 @@ public class PokemonScanner {
 		}
 	}
 
-	// Every Pokémon UUID we've already reported this session. Only matches are stored, so a
-	// Pokémon that starts matching later (its species added, or its category switched on) is
-	// still reported once. Not cleared when a Pokémon leaves range, so one at the edge of range
-	// isn't reported over and over. Cleared when you change world or server.
+	// The Pokémon already reported in this world. Only matches go in, so one that starts matching
+	// later is still reported. It stays in after leaving range, so it isn't reported again.
 	private final Set<UUID> seen = new HashSet<>();
+
+	// Scans to wait after a battle, so a trainer has time to recall their Pokémon.
+	private static final int RECALL_SCANS = 5;
+
+	// Pokémon that may belong to a trainer, and how many more scans to wait before trusting them.
+	private Map<UUID, Integer> waiting = Map.of();
 
 	private List<Match> inRange = List.of();
 
@@ -62,12 +67,13 @@ public class PokemonScanner {
 		List<Match> matches = new ArrayList<>();
 		// Built from scratch each scan, so Pokémon that were caught or left drop out.
 		Map<Integer, Category> glowing = new HashMap<>();
+		Map<UUID, Integer> stillWaiting = new HashMap<>();
 		for (Entity entity : level.entitiesForRendering()) {
 			if (!(entity instanceof PokemonEntity pokemon)) continue;
 
 			Sighting sighting = read(pokemon);
-			// Keep checking until the species data has synced.
 			if (sighting == null) continue;
+			if (mayBeTrainers(sighting, stillWaiting)) continue;
 
 			Category category = classify(sighting);
 			if (category == null) continue;
@@ -78,6 +84,7 @@ public class PokemonScanner {
 			if (seen.add(sighting.uuid())) found.add(match);
 		}
 		GlowTracker.replace(glowing);
+		waiting = stillWaiting;
 		inRange = matches;
 		return found;
 	}
@@ -89,8 +96,21 @@ public class PokemonScanner {
 
 	public void reset() {
 		seen.clear();
+		waiting = Map.of();
 		inRange = List.of();
 		GlowTracker.replace(Map.of());
+	}
+
+	/**
+	 * Some trainers' Pokémon have no owner, so they look wild. Unlike wild ones, they're already
+	 * battling when they first appear. One we reported before its battle is known to be wild.
+	 */
+	private boolean mayBeTrainers(Sighting sighting, Map<UUID, Integer> stillWaiting) {
+		if (seen.contains(sighting.uuid())) return false;
+		int scansLeft = sighting.battling() ? RECALL_SCANS : waiting.getOrDefault(sighting.uuid(), 0) - 1;
+		if (scansLeft <= 0) return false;
+		stillWaiting.put(sighting.uuid(), scansLeft);
+		return true;
 	}
 
 	private Sighting read(PokemonEntity pokemon) {
@@ -109,6 +129,7 @@ public class PokemonScanner {
 				pokemon.getOwnerUUID() == null,
 				data.get(PokemonEntity.getIS_ALPHA()),
 				legendaries.contains(species),
+				data.get(PokemonEntity.getBATTLE_ID()).isPresent(),
 				pokemon.blockPosition());
 	}
 

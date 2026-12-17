@@ -70,7 +70,6 @@ class DiscordTab extends SettingsTab {
 			setStatus(Component.empty(), true);
 			updateTestButton();
 		});
-		// Setting the box's text runs the responder above.
 		webhookBox.setValue(draft.webhookUrl);
 	}
 

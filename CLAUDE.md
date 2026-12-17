@@ -74,6 +74,7 @@ Text shown in-game belongs in `assets/cobblemonassistant/lang/en_us.json`.
 
 - **`runClient` can't be used.** Cobblemon crashes there with `ClassNotFoundException: net.minecraft.class_4048`. Loom remaps its bytecode to Mojang names for development, but not the class names Kotlin keeps in its metadata, and Cobblemon's Kotlin reflection reads those.
 - **Cobblemon dependency:** `maven.modrinth:cobblemon:1.8.4F` from the Modrinth maven, compile-only (`modCompileOnly`). `F` is the Fabric build.
+- **Trainers' Pokémon can look wild.** Cobblemon takes a Pokémon's owner from the party it's stored in, and COBBLEVERSE's trainer mod (RCT) doesn't set that up, so the owner is empty. `BATTLE_ID` is set before the entity is added to the world, so `PokemonScanner` skips any Pokémon already battling when first seen, and for five scans after, while it's recalled.
 - **Species labels aren't synced.** `Species.encode`, which sends species to clients, leaves out `labels`. They happen to be present in single-player but would be empty on a server, so `LegendaryList` reads Cobblemon's bundled JSON instead.
 
 ## How it works
@@ -120,8 +121,6 @@ There are two halves to the project: build-time files (everything Gradle reads) 
 
 ## Roadmap
 
-Numbered as in the README.
-
 - **Steps 1-2, complete:** loader setup and entity scanner.
 - **Step 3, complete:** shiny, legendary, and alpha glow, including range adjustment.
 - **Steps 4-5, complete:** config file and in-game settings for categories, colours, and custom species.
@@ -129,6 +128,7 @@ Numbered as in the README.
 - **Step 6, complete:** nearby HUD list with distance, direction, and a choice of corner.
 - **Step 7, complete:** optional Discord notifications.
 - **Step 7.1, complete:** settings split into tabs, so the species list has room at large GUI scales.
+- **1.0.0:** first public release. From here, use semantic versioning: last number for fixes, middle for features, first for anything that breaks a player's settings.
 
 ## Git workflow
 

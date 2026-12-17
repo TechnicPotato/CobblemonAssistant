@@ -35,7 +35,6 @@ class SwatchStrip extends AbstractWidget {
 		for (int i = 0; i < COLORS.length; i++) {
 			int x = getX() + i % COLUMNS * CELL;
 			int y = getY() + i / COLUMNS * CELL;
-			// A bigger white square behind it shows as an outline.
 			if (i == hovered) graphics.fill(x - 1, y - 1, x + CELL, y + CELL, WHITE);
 			graphics.fill(x, y, x + CELL - 1, y + CELL - 1, 0xFF000000 | COLORS[i]);
 		}
@@ -52,7 +51,6 @@ class SwatchStrip extends AbstractWidget {
 		return row * COLUMNS + column;
 	}
 
-	// Tab skips this: the colour box does the same job from the keyboard.
 	@Override
 	public ComponentPath nextFocusPath(FocusNavigationEvent event) {
 		return null;

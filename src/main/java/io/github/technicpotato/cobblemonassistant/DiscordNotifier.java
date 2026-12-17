@@ -29,8 +29,9 @@ import net.minecraft.world.phys.Vec3;
 class DiscordNotifier {
 	static final int UNREACHABLE = 0;
 
-	// Per category. Discord rejects messages with more than 6000 characters across their embeds.
+	// Four full embeds stay below Discord's limit of 6000 characters per message.
 	private static final int MAX_LINES = 15;
+	private static final int MAX_LINE_LENGTH = 90;
 	// Discord allows about 5 requests every 2 seconds.
 	private static final Duration PAUSE = Duration.ofMillis(500);
 	private static final Duration TIMEOUT = Duration.ofSeconds(10);
@@ -102,7 +103,10 @@ class DiscordNotifier {
 
 	/** A card with a coloured bar down its side. */
 	static JsonObject embed(String title, int color, List<String> lines) {
-		String text = lines.stream().limit(MAX_LINES).collect(Collectors.joining("\n"));
+		String text = lines.stream()
+				.limit(MAX_LINES)
+				.map(DiscordNotifier::truncateLine)
+				.collect(Collectors.joining("\n"));
 		int extra = lines.size() - MAX_LINES;
 		if (extra > 0) text += "\n…and " + extra + " more";
 
@@ -111,6 +115,12 @@ class DiscordNotifier {
 		embed.addProperty("description", text);
 		embed.addProperty("color", color);
 		return embed;
+	}
+
+	private static String truncateLine(String line) {
+		if (line.codePointCount(0, line.length()) <= MAX_LINE_LENGTH) return line;
+		int end = line.offsetByCodePoints(0, MAX_LINE_LENGTH - 1);
+		return line.substring(0, end) + "…";
 	}
 
 	/** @param summary shown above the embeds, because phone notifications may not preview those */
