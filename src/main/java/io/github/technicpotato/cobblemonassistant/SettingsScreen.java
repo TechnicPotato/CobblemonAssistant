@@ -54,6 +54,7 @@ public class SettingsScreen extends Screen {
 		for (Category category : Category.values()) {
 			addCategoryRow(category);
 		}
+		addHudRow();
 		addSpeciesSection();
 
 		int buttonsY = height - 28;
@@ -98,10 +99,24 @@ public class SettingsScreen extends Screen {
 		addRenderableWidget(new SwatchStrip(left + 226, y + 1, rgb -> colorBox.setValue(Config.formatColor(rgb))));
 	}
 
+	private void addHudRow() {
+		int left = rowLeft();
+		int y = ROWS_TOP + Category.values().length * ROW_HEIGHT;
+		Component name = Component.translatable("screen.cobblemonassistant.hud");
+
+		addRenderableOnly(new StringWidget(left, y, 75, 20, name, font).alignLeft());
+		addRenderableWidget(CycleButton.<HudPosition>builder(position -> Component.translatable(
+						"hud.cobblemonassistant." + position.name().toLowerCase(Locale.ROOT)))
+				.withValues(HudPosition.values())
+				.withInitialValue(draft.hud)
+				.displayOnlyValue()
+				.create(left + 80, y, 111, 20, name, (button, position) -> draft.hud = position));
+	}
+
 	private void addSpeciesSection() {
 		int left = rowLeft();
 		int right = left + COLUMN_WIDTH + 8;
-		int y = ROWS_TOP + Category.values().length * ROW_HEIGHT + 4;
+		int y = ROWS_TOP + (Category.values().length + 1) * ROW_HEIGHT + 4;
 		int bottom = height - 34;
 
 		String typed = speciesBox == null ? "" : speciesBox.getValue();
@@ -176,7 +191,7 @@ public class SettingsScreen extends Screen {
 		return new SpeciesSearch(namesById);
 	}
 
-	private static String displayName(String speciesId) {
+	static String displayName(String speciesId) {
 		Species species = findSpecies(speciesId);
 		return species == null ? speciesId : species.getTranslatedName().getString();
 	}

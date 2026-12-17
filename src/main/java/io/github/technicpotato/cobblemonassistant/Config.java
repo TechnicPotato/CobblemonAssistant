@@ -29,6 +29,7 @@ public final class Config {
 	static class FileContents {
 		Map<String, FileCategory> categories = new LinkedHashMap<>();
 		List<String> customSpecies;
+		HudPosition hud;
 	}
 
 	static class FileCategory {
@@ -54,6 +55,10 @@ public final class Config {
 	/** The outline colour, as 0xRRGGBB. */
 	public static int color(Category category) {
 		return settings.get(category).color();
+	}
+
+	static HudPosition hudPosition() {
+		return contents.hud;
 	}
 
 	/** @param speciesId a full ID, e.g. "cobblemon:vulpix" */
@@ -118,6 +123,11 @@ public final class Config {
 		boolean changed = false;
 		if (contents.customSpecies == null) {
 			contents.customSpecies = new ArrayList<>();
+			changed = true;
+		}
+		// Gson also gives null for a position it doesn't recognise.
+		if (contents.hud == null) {
+			contents.hud = HudPosition.TOP_LEFT;
 			changed = true;
 		}
 		for (Category category : Category.values()) {

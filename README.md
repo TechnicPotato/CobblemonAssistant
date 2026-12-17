@@ -18,6 +18,15 @@ Wild Pokémon in these categories get a coloured outline that you can see throug
 - The glow stops when the Pokémon is caught or leaves range.
 - Each find is also written to the game log once, with its level and coordinates.
 
+A small list in the corner of the screen shows the five nearest, with the distance and an arrow pointing the way, even when they're behind you:
+
+```
+★ Pikachu · 12m ↑
+◆ Mewtwo · 54m →
+```
+
+★ means shiny, ◆ legendary and α alpha. The arrow shows the direction across the ground, not whether the Pokémon is above or below you.
+
 Range depends on what the server sends to your game, which is usually about 80 blocks.
 
 > **Playing on a server?** Seeing Pokémon through walls may count as cheating there. Check the rules first.
@@ -39,6 +48,7 @@ There's no download yet, so for now you need to build the jar yourself.
 Press `;` in a world to open the settings. You can change the key under **Options > Controls > Key Binds > Cobblemon Assistant**.
 
 - **Categories:** switch each one on or off, and click a colour to use it. For any other colour, type it as `#RRGGBB`. The larger square shows your choice.
+- **Nearby list:** choose which corner it goes in, or turn it off.
 - **Species:** start typing a name and pick from the suggestions to track that Pokémon in any form. Capitals, accents, spaces and punctuation don't matter, and small typos are fine: `garados` finds Gyarados. Typing also filters the list of species you already track.
 
 In the species box, Up and Down choose a suggestion, Enter adds it, and Tab completes its name.
@@ -57,11 +67,14 @@ The settings are stored in `config/cobblemonassistant.json` in your game folder.
     "LEGENDARY": { "enabled": true, "color": "#B44CFF" },
     "ALPHA": { "enabled": false, "color": "#FF4040" }
   },
-  "customSpecies": ["Vulpix", "Mr. Mime"]
+  "customSpecies": ["Vulpix", "Mr. Mime"],
+  "hud": "TOP_LEFT"
 }
 ```
 
 This example tracks every Vulpix and Mr. Mime, and turns alphas off.
+
+`hud` is where the nearby list goes: `TOP_LEFT`, `TOP_RIGHT`, `BOTTOM_LEFT`, `BOTTOM_RIGHT` or `OFF`.
 
 In the file, spell names in full and without accents, such as `flabebe`. For Nidoran, write `nidoranf` or `nidoranm`.
 
@@ -109,8 +122,8 @@ The mod can't be tested with Gradle's `runClient`, because Cobblemon crashes the
 | 4 | Config file: colours, on/off switches and your own list of species | Done |
 | 5 | In-game settings screen | Done |
 | 5.1 | Colour swatches and a forgiving species search | Done |
-| 6 | On-screen list of nearby finds, with distance and direction | Next |
-| 7 | Discord notifications | Planned |
+| 6 | On-screen list of nearby finds, with distance and direction | Done |
+| 7 | Discord notifications | Next |
 
 ## Finding your way around the code
 
@@ -129,6 +142,9 @@ The code is in `src/main/java/io/github/technicpotato/cobblemonassistant/`:
 | `SpeciesSearch` | Finds species by name, even with typos |
 | `LegendaryList` | Works out which species count as legendary |
 | `GlowTracker` | Remembers what should be glowing right now |
+| `HudList` | Draws the nearby list |
+| `HudPosition` | The corners it can go in |
+| `Compass` | Works out which way the arrows point |
 | `mixin/` | Small hooks into Minecraft that draw the glow |
 
 [CLAUDE.md](CLAUDE.md) explains how it all works, along with the design decisions and the git workflow.

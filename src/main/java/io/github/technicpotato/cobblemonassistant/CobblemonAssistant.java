@@ -3,6 +3,7 @@ package io.github.technicpotato.cobblemonassistant;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -24,6 +25,8 @@ public class CobblemonAssistant implements ClientModInitializer {
 
 	private final PokemonScanner scanner = new PokemonScanner(LegendaryList.load());
 
+	private final HudList hudList = new HudList();
+
 	private final KeyMapping settingsKey = new KeyMapping(
 			"key.cobblemonassistant.settings", GLFW.GLFW_KEY_SEMICOLON, "key.categories.cobblemonassistant");
 
@@ -33,11 +36,13 @@ public class CobblemonAssistant implements ClientModInitializer {
 		Config.load(FabricLoader.getInstance().getConfigDir().resolve(MOD_ID + ".json"));
 		KeyBindingHelper.registerKeyBinding(settingsKey);
 		ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
+		HudRenderCallback.EVENT.register(hudList);
 	}
 
 	private void onTick(Minecraft client) {
 		if (client.level == null) {
 			scanner.reset();
+			hudList.clear();
 			return;
 		}
 
@@ -56,5 +61,6 @@ public class CobblemonAssistant implements ClientModInitializer {
 					s.level(),
 					s.pos().toShortString());
 		}
+		if (client.player != null) hudList.update(scanner.inRange(), client.player.position());
 	}
 }

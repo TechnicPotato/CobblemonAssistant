@@ -29,6 +29,7 @@ dependencies {
 
 	modImplementation fabricApi.module("fabric-lifecycle-events-v1", project.fabric_api_version)
 	modImplementation fabricApi.module("fabric-key-binding-api-v1", project.fabric_api_version)
+	modImplementation fabricApi.module("fabric-rendering-v1", project.fabric_api_version)
 
 	// Compile against Cobblemon without adding it to Loom's runClient environment.
 	modCompileOnly "maven.modrinth:cobblemon:${project.cobblemon_version}"

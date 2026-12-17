@@ -12,6 +12,7 @@ Current features:
 - Configurable category toggles and outline colours; custom entries match species across forms.
 - A `;` keybind opens the settings screen, with colour presets and a typo-tolerant species search. Settings are saved to `config/cobblemonassistant.json`.
 - Each matching Pokémon is logged once with category, species, level, and position, including one that starts matching after a settings change.
+- A HUD list shows the five nearest tracked Pokémon with distance, a direction arrow, and icons for shiny, legendary, and alpha. The player picks its corner or turns it off.
 
 Only wild Pokémon qualify. Legendary labels are `legendary`, `mythical`, `ultra_beast`, and `paradox`. Chat parsing is out of scope. The client only sees data synchronized by the server; do not assume wild Pokémon IVs, EVs, nature, or moves are available.
 
@@ -39,10 +40,11 @@ Target COBBLEVERSE: Minecraft 1.21.1, Fabric, Cobblemon 1.8.4. Build against Cob
 ## Architecture
 
 1. Fabric reads `fabric.mod.json`, loads `CobblemonAssistant`, and applies `cobblemonassistant.mixins.json`.
-2. `onInitializeClient` loads `Config`, registers the settings key, and subscribes to Fabric's end-client-tick event.
+2. `onInitializeClient` loads `Config`, registers the settings key, and subscribes to Fabric's end-client-tick and HUD render events.
 3. `onTick` clears tracked state when no world is active, opens `SettingsScreen` on key press, and calls `PokemonScanner.scan` every 20 ticks.
 4. The scanner reads synced fields from each `PokemonEntity`, classifies wild Pokémon using `Config` and `LegendaryList`, rebuilds `GlowTracker`, and returns the matches it has not reported yet for logging.
 5. `MinecraftMixin` makes tracked entities glow. `EntityMixin` supplies the category colour and allows tracked Pokémon through vanilla's render-distance check. Both use cheap `GlowTracker` lookups during rendering.
+6. After each scan, `HudList` keeps the five nearest matches from `PokemonScanner.inRange`. Each frame it draws them in the corner set by `HudPosition`, with `Compass` working out the arrow.
 
 `LegendaryList` reads Cobblemon's bundled species JSON once at startup (see Gotchas). `SettingsScreen` edits a detached config draft; `SpeciesListWidget` manages the custom species list. Its helpers:
 
@@ -94,6 +96,7 @@ There are two halves to the project: build-time files (everything Gradle reads) 
 6. **`PokemonScanner` reads synced data.** For each `PokemonEntity` in `client.level.entitiesForRendering()`, it reads the values the server syncs for rendering (species ID, aspects such as `shiny`, alpha, label level, owner) into a `Sighting`. `classify` gives each wild one its highest-priority category that is enabled in `Config`, or none. A set of UUIDs it has already reported makes sure each Pokémon is reported once. Only matches go into that set, so a Pokémon that starts matching later, because its species was added or its category switched on, is still reported.
 7. **`GlowTracker` is rebuilt every scan.** It maps entity IDs to categories for the Pokémon in range, so one that is caught or leaves drops out within a second.
 8. **The mixins draw the glow.** For each entity it draws, Minecraft asks `shouldEntityAppearGlowing`, then `getTeamColor` for the outline colour. Our mixins answer both from `GlowTracker` (with the colour from `Config`), and Minecraft draws the outline through walls itself. A third hook, on `shouldRenderAtSqrDistance`, stops Minecraft from skipping small tracked Pokémon that are far away.
+9. **`HudList` draws the nearby list.** The scan decides which Pokémon are listed and in what order. Each frame, `HudRenderCallback` draws them, looking each one up by entity ID so the distance and arrow don't lag behind the scan. The arrow is one character rotated with the `PoseStack`.
 
 ### Concepts worth knowing
 
@@ -115,12 +118,7 @@ Numbered as in the README.
 - **Step 3, complete:** shiny, legendary, and alpha glow, including range adjustment.
 - **Steps 4-5, complete:** config file and in-game settings for categories, colours, and custom species.
 - **Step 5.1, complete:** species search and colour presets.
-- **Step 6, planned:** nearby HUD list with distance and direction.
-  - Draw it with `HudRenderCallback` from `fabric-rendering-v1`, in a corner of the screen.
-  - Show the Pokémon in `GlowTracker`, nearest first, capped at about 5. Each line is coloured by category and gives the species, the distance in blocks, and an arrow relative to where the player is facing, e.g. `★ Pikachu · 54m ↗`.
-  - Precompute the list during the scan, and only format and draw it in the callback.
-  - Add an on/off toggle and the corner position to `Config` and the settings screen.
-  - Done when a shiny behind you shows in the list with the right distance and arrow.
+- **Step 6, complete:** nearby HUD list with distance, direction, and a choice of corner.
 - **Step 7, planned:** optional Discord notifications through a queued, rate-limited background sender.
   - Add the webhook URL (empty by default) and a notify toggle per category to `Config`.
   - `DiscordNotifier` POSTs `{"content": "..."}` to the webhook from a background thread, using `java.net.http.HttpClient`, for new matches in categories with notify on. Include species, category, level, and coordinates.

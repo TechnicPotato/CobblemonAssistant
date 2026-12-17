@@ -24,12 +24,14 @@ public class PokemonScanner {
 
 	/** What the client knows about one Pokémon entity. */
 	public record Sighting(
+			int entityId,
 			UUID uuid,
 			String species,
 			Set<String> aspects,
 			int level,
 			boolean wild,
 			boolean alpha,
+			boolean legendary,
 			BlockPos pos) {
 
 		public boolean shiny() {
@@ -43,18 +45,21 @@ public class PokemonScanner {
 	// isn't reported over and over. Cleared when you change world or server.
 	private final Set<UUID> seen = new HashSet<>();
 
+	private List<Match> inRange = List.of();
+
 	private final LegendaryList legendaries;
 
 	public PokemonScanner(LegendaryList legendaries) {
 		this.legendaries = legendaries;
 	}
 
-	/** A Pokémon to report, and why. */
+	/** A tracked Pokémon, and why. */
 	public record Match(Sighting sighting, Category category) {}
 
 	/** Updates the glow, and returns the interesting Pokémon that weren't seen before. */
 	public List<Match> scan(ClientLevel level) {
 		List<Match> found = new ArrayList<>();
+		List<Match> matches = new ArrayList<>();
 		// Built from scratch each scan, so Pokémon that were caught or left drop out.
 		Map<Integer, Category> glowing = new HashMap<>();
 		for (Entity entity : level.entitiesForRendering()) {
@@ -65,23 +70,31 @@ public class PokemonScanner {
 			if (sighting == null) continue;
 
 			Category category = classify(sighting);
-			if (category != null) glowing.put(entity.getId(), category);
+			// Before touching seen, so Pokémon that don't match are never added to it.
+			if (category == null) continue;
 
-			// category is checked first, so non-matching Pokémon are never added to seen.
-			if (category != null && seen.add(sighting.uuid())) {
-				found.add(new Match(sighting, category));
-			}
+			Match match = new Match(sighting, category);
+			matches.add(match);
+			glowing.put(entity.getId(), category);
+			if (seen.add(sighting.uuid())) found.add(match);
 		}
 		GlowTracker.replace(glowing);
+		inRange = matches;
 		return found;
+	}
+
+	/** Every match from the last scan, including ones already reported. */
+	public List<Match> inRange() {
+		return inRange;
 	}
 
 	public void reset() {
 		seen.clear();
+		inRange = List.of();
 		GlowTracker.replace(Map.of());
 	}
 
-	private static Sighting read(PokemonEntity pokemon) {
+	private Sighting read(PokemonEntity pokemon) {
 		SynchedEntityData data = pokemon.getEntityData();
 
 		// Species is empty until the server has synced this entity.
@@ -89,12 +102,14 @@ public class PokemonScanner {
 		if (species.isEmpty()) return null;
 
 		return new Sighting(
+				pokemon.getId(),
 				pokemon.getUUID(),
 				species,
 				Set.copyOf(data.get(PokemonEntity.getASPECTS())),
 				data.get(PokemonEntity.getLABEL_LEVEL()),
 				pokemon.getOwnerUUID() == null,
 				data.get(PokemonEntity.getIS_ALPHA()),
+				legendaries.contains(species),
 				pokemon.blockPosition());
 	}
 
@@ -103,7 +118,7 @@ public class PokemonScanner {
 		if (!sighting.wild()) return null;
 		if (Config.enabled(Category.CUSTOM) && Config.isCustom(sighting.species())) return Category.CUSTOM;
 		if (Config.enabled(Category.SHINY) && sighting.shiny()) return Category.SHINY;
-		if (Config.enabled(Category.LEGENDARY) && legendaries.contains(sighting.species())) return Category.LEGENDARY;
+		if (Config.enabled(Category.LEGENDARY) && sighting.legendary()) return Category.LEGENDARY;
 		if (Config.enabled(Category.ALPHA) && sighting.alpha()) return Category.ALPHA;
 		return null;
 	}
