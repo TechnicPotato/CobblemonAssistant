@@ -1,10 +1,6 @@
 package io.github.technicpotato.cobblemonassistant;
 
-/**
- * Why a Pokémon is interesting. Declared in priority order: a shiny legendary is SHINY.
- * CUSTOM is the player's own list of species.
- * These are only the defaults, with colours as 0xRRGGBB. Ask Config for the player's settings.
- */
+/** Categories are ordered by classification priority and hold their default settings. */
 public enum Category {
 	CUSTOM(0x40E0FF, true),     // cyan
 	SHINY(0xFFD700, true),      // gold

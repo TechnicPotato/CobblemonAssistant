@@ -33,7 +33,7 @@ class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.R
 
 	void show(List<String> speciesIds) {
 		replaceEntries(speciesIds.stream().map(Row::new).toList());
-		clampScrollAmount();  // the list may be shorter than where we'd scrolled to
+		clampScrollAmount();
 	}
 
 	@Override
@@ -41,7 +41,7 @@ class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.R
 		return width - 16;
 	}
 
-	// Vanilla leaves a wide gap before the scrollbar. Put it at the edge, as this list is narrow.
+	// Vanilla's wide gap before the scrollbar doesn't fit in this narrow list.
 	@Override
 	protected int getScrollbarPosition() {
 		return getRight() - 6;
@@ -53,7 +53,6 @@ class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.R
 		private final Button removeButton;
 
 		Row(String speciesId) {
-			// A misspelt name can still come from the config file. Show it in red.
 			Species species = SettingsScreen.findSpecies(speciesId);
 			name = species == null ? speciesId : species.getTranslatedName().getString();
 			nameColor = species == null ? UNKNOWN : WHITE;
@@ -61,18 +60,15 @@ class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.R
 					button -> onRemove.accept(speciesId)).size(BUTTON_WIDTH, 18).build();
 		}
 
-		// The row moves as the list scrolls, so the button is put in place every frame.
 		@Override
 		public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
 				int mouseX, int mouseY, boolean hovering, float partialTick) {
-			// Cut off a name that would run under the button.
 			String shown = minecraft.font.plainSubstrByWidth(name, width - BUTTON_WIDTH - 4);
 			graphics.drawString(minecraft.font, shown, left, top + 5, nameColor);
 			removeButton.setPosition(left + width - BUTTON_WIDTH - 2, top);
 			removeButton.render(graphics, mouseX, mouseY, partialTick);
 		}
 
-		// What can be clicked in this row, and what the narrator can read out.
 		@Override
 		public List<? extends GuiEventListener> children() {
 			return List.of(removeButton);

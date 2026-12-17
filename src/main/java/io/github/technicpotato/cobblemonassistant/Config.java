@@ -10,38 +10,33 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.Locale;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 
 /**
- * The player's settings, read from cobblemonassistant.json at startup and saved from SettingsScreen.
- *
- * There are two versions of them: FileContents is exactly what the JSON says, and Settings
- * is the checked version the rest of the mod uses. That way nothing else has to deal with
- * missing or misspelt values, and the colour text isn't parsed again every frame.
- *
- * Static for the same reason as GlowTracker: the mixins need it.
+ * Loads, validates, and saves the player's settings. FileContents mirrors the JSON;
+ * Settings contains the normalized values used by the runtime.
  */
 public final class Config {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-	/** The whole file. Gson fills in fields by name, so they must match the JSON keys. */
+	/** JSON representation of the config file. */
 	static class FileContents {
 		Map<String, FileCategory> categories = new LinkedHashMap<>();
 		List<String> customSpecies;
 	}
 
 	static class FileCategory {
-		Boolean enabled;  // Boolean, not boolean, so a missing value is null, not false
-		String color;     // "#RRGGBB"
+		Boolean enabled; // Nullable so a missing value differs from false.
+		String color;
 	}
 
-	/** One category's settings, checked and ready to use. */
+	/** Validated settings for one category. */
 	private record Settings(boolean enabled, int color) {}
 
 	private static Path file;
@@ -66,7 +61,7 @@ public final class Config {
 		return customSpecies.contains(speciesId);
 	}
 
-	/** Reads the file, creating it or adding any missing entries. Never stops the game. */
+	/** Loads settings, filling missing values with defaults. */
 	public static void load(Path path) {
 		file = path;
 		FileContents loaded = null;
@@ -75,41 +70,40 @@ public final class Config {
 				loaded = GSON.fromJson(reader, FileContents.class);
 			} catch (IOException | JsonParseException e) {
 				fileIsBroken = true;
-				// Return without saving, so a typo doesn't cost the player their settings.
+				// Preserve the invalid file so it can be recovered or backed up on save.
 				CobblemonAssistant.LOG.error("Can't read {}, so using the default settings: {}", file, e.getMessage());
 				return;
 			}
 		}
 
-		// Gson gives null for an empty file, or for "categories": null.
 		if (loaded == null) loaded = new FileContents();
 		if (loaded.categories == null) loaded.categories = new LinkedHashMap<>();
 
 		boolean changed = addMissing(loaded);
 		use(loaded);
-		if (changed) save();
+		if (changed) write(contents);
 	}
 
-	/** A copy of the file's contents to edit. Nothing changes until it's passed to apply. */
+	/** Returns a detached copy for the settings screen to edit. */
 	static FileContents draft() {
-		// Writing to JSON and reading it back copies everything inside as well.
 		return GSON.fromJson(GSON.toJson(contents), FileContents.class);
 	}
 
-	/** Starts using an edited draft, and saves it. */
-	static void apply(FileContents draft) {
-		use(draft);
-		if (fileIsBroken) {
-			// The player may still want what they typed in there, so keep a copy.
+	/** Saves a draft, then starts using it. Returns false and changes nothing if it can't be saved. */
+	static boolean apply(FileContents draft) {
+		if (fileIsBroken && Files.exists(file)) {
+			// Keep the invalid source file before replacing it.
 			try {
 				Files.copy(file, file.resolveSibling(file.getFileName() + ".broken"), StandardCopyOption.REPLACE_EXISTING);
-				fileIsBroken = false;
 			} catch (IOException e) {
-				CobblemonAssistant.LOG.error("Can't back up {}, so not saving over it: {}", file, e.getMessage());
-				return;
+				CobblemonAssistant.LOG.error("Can't back up {}, so not saving over it: {}", file, e.toString());
+				return false;
 			}
 		}
-		save();
+		if (!write(draft)) return false;
+		fileIsBroken = false;
+		use(draft);
+		return true;
 	}
 
 	private static void use(FileContents newContents) {
@@ -119,7 +113,7 @@ public final class Config {
 		CobblemonAssistant.LOG.info("Custom species: {}", customSpecies);
 	}
 
-	/** Fills gaps with the defaults. Returns whether there were any. */
+	/** Fills missing values with defaults and reports whether the file changed. */
 	private static boolean addMissing(FileContents contents) {
 		boolean changed = false;
 		if (contents.customSpecies == null) {
@@ -146,7 +140,6 @@ public final class Config {
 
 	private static Map<Category, Settings> check(FileContents contents) {
 		addMissing(contents);
-		// EnumMap: a Map made for enum keys, which looks them up by position in the enum.
 		Map<Category, Settings> checked = new EnumMap<>(Category.class);
 		for (Category category : Category.values()) {
 			FileCategory entry = contents.categories.get(category.name());
@@ -156,10 +149,8 @@ public final class Config {
 	}
 
 	static Set<String> toIds(List<String> names) {
-		// LinkedHashSet: no duplicates, and keeps the order they were added in.
 		Set<String> ids = new LinkedHashSet<>();
 		for (String name : names) {
-			// A stray comma in the JSON list gives a null entry.
 			if (name != null && !name.isBlank()) ids.add(normaliseSpecies(name));
 		}
 		return ids;
@@ -167,7 +158,6 @@ public final class Config {
 
 	/** Turns what a player would type, like "Mr. Mime", into a species ID: "cobblemon:mrmime". */
 	static String normaliseSpecies(String name) {
-		// Already a full ID, possibly from an addon.
 		if (name.contains(":")) {
 			return name;
 		}
@@ -175,9 +165,7 @@ public final class Config {
 		return "cobblemon:" + parsed;
 	}
 
-	/** Turns 0xFFD700 into "#FFD700", the opposite of parseColor. */
 	static String formatColor(int rgb) {
-		// %06X: hexadecimal, padded with zeros to 6 digits.
 		return String.format("#%06X", rgb);
 	}
 
@@ -195,12 +183,17 @@ public final class Config {
 		return fallback;
 	}
 
-	private static void save() {
+	private static boolean write(FileContents toSave) {
+		// Write elsewhere, then swap it in, so a crash can't leave a half-written config.
+		Path temp = file.resolveSibling(file.getFileName() + ".tmp");
 		try {
 			Files.createDirectories(file.getParent());
-			Files.writeString(file, GSON.toJson(contents));
+			Files.writeString(temp, GSON.toJson(toSave));
+			Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+			return true;
 		} catch (IOException e) {
-			CobblemonAssistant.LOG.error("Can't save {}: {}", file, e.getMessage());
+			CobblemonAssistant.LOG.error("Can't save {}: {}", file, e.toString());
+			return false;
 		}
 	}
 }

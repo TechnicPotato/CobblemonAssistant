@@ -11,21 +11,17 @@ import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
-/**
- * The species suggestions under the box in SettingsScreen. One is always highlighted, starting
- * with the best match. The screen handles the keys, because the box has the keyboard focus.
- */
+/** The species suggestions in SettingsScreen, which handles the keyboard for them. */
 class SuggestionList extends AbstractWidget {
 	static final int ROW_HEIGHT = 12;
 	private static final int TEXT = 0xFFFFFF;
-	private static final int HIGHLIGHTED = 0x80FFFFFF;  // half see-through white
+	private static final int HIGHLIGHTED = 0x80FFFFFF;
 	private static final int HOVERED = 0x40FFFFFF;
 
 	private final Runnable onPick;
 	private List<SpeciesSearch.Entry> entries = List.of();
 	private int highlighted = 0;
 
-	/** @param onPick called after a click, with the clicked suggestion now highlighted */
 	SuggestionList(int x, int y, int width, Runnable onPick) {
 		super(x, y, width, 0, Component.translatable("screen.cobblemonassistant.suggestions"));
 		this.onPick = onPick;
@@ -34,16 +30,15 @@ class SuggestionList extends AbstractWidget {
 	void show(List<SpeciesSearch.Entry> newEntries) {
 		entries = newEntries;
 		highlighted = 0;
-		// Only as tall as the rows, so clicks on the empty space below don't count.
+		// Fit the rows, so clicks on the empty space below don't count.
 		setHeight(entries.size() * ROW_HEIGHT);
 	}
 
-	/** The highlighted suggestion, or null if there are none. */
+	/** Null if there are no suggestions. */
 	SpeciesSearch.Entry highlighted() {
 		return entries.isEmpty() ? null : entries.get(highlighted);
 	}
 
-	/** Moves the highlight down, or up if rows is negative, stopping at the ends. */
 	void moveHighlight(int rows) {
 		highlighted = Mth.clamp(highlighted + rows, 0, Math.max(0, entries.size() - 1));
 	}
@@ -65,7 +60,7 @@ class SuggestionList extends AbstractWidget {
 		onPick.run();
 	}
 
-	// Tab shouldn't stop here: the arrow keys already choose a suggestion from the box.
+	// Tab skips this: the arrow keys choose a suggestion from the box.
 	@Override
 	public ComponentPath nextFocusPath(FocusNavigationEvent event) {
 		return null;

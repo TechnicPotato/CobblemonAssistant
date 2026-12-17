@@ -1,12 +1,10 @@
 plugins {
-	// Loom: downloads Minecraft, maps its names to readable ones, and runs the game for testing.
-	// "-remap" is the variant for obfuscated Minecraft versions like 1.21.1.
+	// Loom maps Minecraft names for development and remaps the output jar.
 	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
 }
 
 repositories {
-	// Cobblemon is published on Modrinth. exclusiveContent means only Modrinth
-	// artifacts are looked up here, and nothing else is looked up on Modrinth.
+	// Resolve only Cobblemon artifacts from Modrinth.
 	exclusiveContent {
 		forRepository {
 			maven {
@@ -25,23 +23,17 @@ base { archivesName = 'cobblemon-assistant' }
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 
-	// Mojang's own names (the same ones Cobblemon's source uses), not Yarn.
 	mappings loom.officialMojangMappings()
 
 	modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
 
-	// Only the Fabric API modules we use (client tick events, key bindings), not all of Fabric API.
 	modImplementation fabricApi.module("fabric-lifecycle-events-v1", project.fabric_api_version)
 	modImplementation fabricApi.module("fabric-key-binding-api-v1", project.fabric_api_version)
 
-	// Cobblemon: compile against it only. It is NOT put in the runClient test game, because
-	// Cobblemon's Kotlin reflection breaks there (Loom renames its classes but not the class
-	// names Kotlin keeps in its metadata). Test Cobblemon features in Cobbleverse instead:
-	// see deployToInstance below.
+	// Compile against Cobblemon without adding it to Loom's runClient environment.
 	modCompileOnly "maven.modrinth:cobblemon:${project.cobblemon_version}"
 }
 
-// Put the version from gradle.properties into fabric.mod.json.
 processResources {
 	def version = project.version
 	inputs.property "version", version
@@ -50,8 +42,7 @@ processResources {
 	}
 }
 
-// Minecraft 1.21.1 runs on Java 21. Gradle and Loom themselves run on Java 25
-// (gradle/gradle-daemon-jvm.properties), so pin both compiling and running the game to 21.
+// Minecraft 1.21.1 and the mod target Java 21.
 tasks.withType(JavaCompile).configureEach {
 	it.options.release = 21
 }
@@ -62,9 +53,7 @@ tasks.withType(JavaExec).configureEach {
 	}
 }
 
-// Copies the built jar into a real modpack instance (Cobbleverse) for testing.
-// The folder is machine-specific, so it comes from your personal ~/.gradle/gradle.properties:
-//   cobblemonassistant.modsDir=C:\\path\\to\\instance\\minecraft\\mods
+// Deploy to a modpack instance configured by cobblemonassistant.modsDir.
 tasks.register('deployToInstance') {
 	group = 'cobblemon assistant'
 	description = 'Builds the mod and copies it into the instance set by cobblemonassistant.modsDir.'
@@ -78,7 +67,6 @@ tasks.register('deployToInstance') {
 			throw new GradleException('Set cobblemonassistant.modsDir in ~/.gradle/gradle.properties')
 		}
 		def dir = file(modsDir.get())
-		// Remove older builds of THIS mod only, so Fabric doesn't load two copies.
 		delete fileTree(dir) { include 'cobblemon-assistant-*.jar' }
 		copy {
 			from builtJar

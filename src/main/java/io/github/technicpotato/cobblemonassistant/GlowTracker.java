@@ -10,8 +10,7 @@ import java.util.Map;
  * constructor of ours to pass an instance through.
  */
 public final class GlowTracker {
-	// The map is never edited, only swapped for a new one. volatile makes the swap visible
-	// to every thread at once, so no reader can see a half-filled map.
+	// Publish complete snapshots so render-time readers never see a partial update.
 	private static volatile Map<Integer, Category> glowing = Map.of();
 
 	private GlowTracker() {}
@@ -20,7 +19,7 @@ public final class GlowTracker {
 		glowing = Map.copyOf(current);
 	}
 
-	/** The entity's category, or null if it shouldn't glow. */
+	/** Returns the category for an entity, or null when it should not glow. */
 	public static Category get(int entityId) {
 		return glowing.get(entityId);
 	}

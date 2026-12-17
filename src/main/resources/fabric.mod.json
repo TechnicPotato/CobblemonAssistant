@@ -3,7 +3,7 @@
 	"id": "cobblemonassistant",
 	"version": "${version}",
 	"name": "Cobblemon Assistant",
-	"description": "Client-side helper that watches nearby entities and chat.",
+	"description": "Client-side helper that highlights tracked wild Pokémon.",
 	"authors": ["TechnicPotato"],
 	"environment": "client",
 	"entrypoints": {

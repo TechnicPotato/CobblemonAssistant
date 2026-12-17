@@ -33,10 +33,8 @@ public class SettingsScreen extends Screen {
 	private static final int SWATCH_SIZE = 18;
 	private static final int COLUMN_WIDTH = 145;
 
-	// Made once, when the screen opens. init() runs again whenever the window is resized and
-	// builds new widgets, so the edits have to be kept here and not in the widgets.
+	// Keep edits here because init() rebuilds widgets after a resize.
 	private final Config.FileContents draft = Config.draft();
-	// Also made once: it goes through every species.
 	private final SpeciesSearch search = buildSearch();
 	private Button saveButton;
 	private EditBox speciesBox;
@@ -44,10 +42,10 @@ public class SettingsScreen extends Screen {
 	private int maxSuggestions;
 	private SpeciesListWidget speciesList;
 	private Component speciesError = Component.empty();
+	private Component saveError = Component.empty();
 
 	public SettingsScreen() {
 		super(Component.translatable("screen.cobblemonassistant.settings"));
-		// The file may say "Vulpix". Work with full IDs here, so they're easy to compare.
 		draft.customSpecies = new ArrayList<>(Config.toIds(draft.customSpecies));
 	}
 
@@ -60,8 +58,11 @@ public class SettingsScreen extends Screen {
 
 		int buttonsY = height - 28;
 		saveButton = addRenderableWidget(Button.builder(Component.translatable("screen.cobblemonassistant.save"), button -> {
-			Config.apply(draft);
-			onClose();
+			if (Config.apply(draft)) {
+				onClose();
+			} else {
+				saveError = Component.translatable("screen.cobblemonassistant.save_failed");
+			}
 		}).bounds(width / 2 - 104, buttonsY, 100, 20).build());
 		addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
 				.bounds(width / 2 + 4, buttonsY, 100, 20).build());
@@ -82,11 +83,10 @@ public class SettingsScreen extends Screen {
 				.create(left + 80, y, 40, 20, name, (button, enabled) -> entry.enabled = enabled));
 
 		EditBox colorBox = new EditBox(font, left + 126, y + 1, 64, 18, Component.translatable("screen.cobblemonassistant.color"));
-		colorBox.setMaxLength(7);  // # and 6 digits
+		colorBox.setMaxLength(7);
 		colorBox.setValue(entry.color);
-		entry.color = colorBox.getValue();  // the box cuts off anything too long
+		entry.color = colorBox.getValue();
 		colorBox.setTextColor(Config.isColor(entry.color) ? TEXT_OK : TEXT_INVALID);
-		// The responder runs every time the text changes.
 		colorBox.setResponder(text -> {
 			entry.color = text;
 			colorBox.setTextColor(Config.isColor(text) ? TEXT_OK : TEXT_INVALID);
@@ -94,18 +94,17 @@ public class SettingsScreen extends Screen {
 		});
 		addRenderableWidget(colorBox);
 
-		// Setting the box's text runs the responder above, so a click counts as typing the colour.
+		// Setting the box's text runs the responder above.
 		addRenderableWidget(new SwatchStrip(left + 226, y + 1, rgb -> colorBox.setValue(Config.formatColor(rgb))));
 	}
 
-	// Two columns: the box and its suggestions on the left, the tracked species on the right.
 	private void addSpeciesSection() {
 		int left = rowLeft();
 		int right = left + COLUMN_WIDTH + 8;
 		int y = ROWS_TOP + Category.values().length * ROW_HEIGHT + 4;
 		int bottom = height - 34;
 
-		String typed = speciesBox == null ? "" : speciesBox.getValue();  // not null after a resize
+		String typed = speciesBox == null ? "" : speciesBox.getValue();
 		Component hint = Component.translatable("screen.cobblemonassistant.species");
 		speciesBox = new EditBox(font, left + 1, y + 1, COLUMN_WIDTH - 44, 18, hint);
 		speciesBox.setHint(hint);
@@ -130,7 +129,6 @@ public class SettingsScreen extends Screen {
 		onSpeciesTyped(typed);
 	}
 
-	/** Runs on every change to the species box: updates the suggestions and filters the list. */
 	private void onSpeciesTyped(String text) {
 		setSpeciesError(Component.empty());
 		suggestions.show(search.find(text, maxSuggestions));
@@ -143,19 +141,18 @@ public class SettingsScreen extends Screen {
 				.toList());
 	}
 
-	/** Errors are drawn where the suggestions go, so only one of the two shows at a time. */
+	// Errors are drawn where the suggestions go, so only one shows at a time.
 	private void setSpeciesError(Component error) {
 		speciesError = error;
 		suggestions.visible = error.getString().isEmpty();
 	}
 
-	/** Adds the highlighted suggestion to the draft, or shows why it can't. */
 	private void addSpecies() {
 		String typed = speciesBox.getValue();
 		if (typed.isBlank()) {
 			return;
 		}
-		// With no suggestions, try the text itself: it may be a full ID, such as addon:species.
+		// With no suggestions, the text may still be a full ID, such as addon:species.
 		SpeciesSearch.Entry match = suggestions.highlighted();
 		Species species = findSpecies(match == null ? typed : match.id());
 		if (species == null) {
@@ -168,7 +165,7 @@ public class SettingsScreen extends Screen {
 			return;
 		}
 		draft.customSpecies.add(id);
-		speciesBox.setValue("");  // runs onSpeciesTyped, which shows the new list
+		speciesBox.setValue(""); // Also refreshes the list, through onSpeciesTyped.
 	}
 
 	private static SpeciesSearch buildSearch() {
@@ -184,15 +181,13 @@ public class SettingsScreen extends Screen {
 		return species == null ? speciesId : species.getTranslatedName().getString();
 	}
 
-	/** Looks up a name or ID in Cobblemon's species, or null if there's no such Pokémon. */
+	/** Returns the matching species, or null when the name or ID is unknown. */
 	static Species findSpecies(String name) {
-		// tryParse gives null for text that can't be an ID, such as one with capitals.
 		ResourceLocation id = ResourceLocation.tryParse(Config.normaliseSpecies(name));
 		return id == null ? null : PokemonSpecies.getByIdentifier(id);
 	}
 
-	// Screen uses Tab and the arrows to move between widgets, so the species box has to get them
-	// first. Returning true means the key is dealt with, and anything else goes on to super.
+	// Handle these before Screen uses Tab and the arrows to move focus.
 	@Override
 	public boolean keyPressed(int key, int scanCode, int modifiers) {
 		if (speciesBox.isFocused()) {
@@ -211,7 +206,7 @@ public class SettingsScreen extends Screen {
 				}
 				case GLFW.GLFW_KEY_TAB -> {
 					SpeciesSearch.Entry match = suggestions.highlighted();
-					// Once the name is complete, Tab moves on as usual. Otherwise it'd be stuck here.
+					// Once the name is complete, let Tab move on.
 					if (match != null && !hasShiftDown() && !match.name().equals(speciesBox.getValue())) {
 						speciesBox.setValue(match.name());
 						return true;
@@ -222,8 +217,7 @@ public class SettingsScreen extends Screen {
 		return super.keyPressed(key, scanCode, modifiers);
 	}
 
-	// A click moves the keyboard focus to what was clicked. After picking a suggestion, give it
-	// back to the box so the player can type the next name.
+	// Clicking a suggestion takes the focus, so give it back to the box for more typing.
 	@Override
 	public boolean mouseClicked(double mouseX, double mouseY, int button) {
 		boolean handled = super.mouseClicked(mouseX, mouseY, button);
@@ -244,16 +238,14 @@ public class SettingsScreen extends Screen {
 	}
 
 	private static int rowY(Category category) {
-		// ordinal() is the category's position in the enum: 0, 1, 2...
 		return ROWS_TOP + category.ordinal() * ROW_HEIGHT;
 	}
 
-	// Called every frame. super draws the blurred background and the widgets, so our own
-	// drawing comes after it to end up on top. width and height are the window's size.
 	@Override
 	public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
 		super.render(graphics, mouseX, mouseY, partialTick);
 		graphics.drawCenteredString(font, title, width / 2, 12, WHITE);
+		graphics.drawWordWrap(font, saveError, rowLeft(), 21, ROW_WIDTH, TEXT_INVALID);
 		graphics.drawWordWrap(font, speciesError, rowLeft(), suggestions.getY(), COLUMN_WIDTH, TEXT_INVALID);
 		for (Category category : Category.values()) {
 			String color = draft.categories.get(category.name()).color;
@@ -267,12 +259,10 @@ public class SettingsScreen extends Screen {
 			return;
 		}
 		int rgb = Config.parseColor(color, 0);
-		// fill expects 0xAARRGGBB, where AA is the opacity, so make it solid.
 		int argb = 0xFF000000 | rgb;
 		graphics.fill(x, y, x + SWATCH_SIZE, y + SWATCH_SIZE, argb);
 	}
 
-	// Don't pause single-player, so the game carries on behind the screen.
 	@Override
 	public boolean isPauseScreen() {
 		return false;

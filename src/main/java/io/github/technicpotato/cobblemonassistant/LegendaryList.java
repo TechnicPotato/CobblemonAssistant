@@ -45,12 +45,10 @@ public class LegendaryList {
 			return new LegendaryList(found);
 		}
 
-		// try-with-resources: a stream over files holds them open until it's closed.
 		try (Stream<Path> files = Files.walk(root)) {
 			for (Path file : (Iterable<Path>) files::iterator) {
 				String name = file.getFileName().toString();
 				if (name.endsWith(".json") && hasLegendaryLabel(file)) {
-					// The file name is the species ID: mewtwo.json is cobblemon:mewtwo.
 					found.add("cobblemon:" + name.substring(0, name.length() - ".json".length()));
 				}
 			}

@@ -12,8 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Minecraft.class)
 public class MinecraftMixin {
 
-	// Runs at the start (HEAD) of shouldEntityAppearGlowing. cir carries the return value:
-	// setting it returns early, and leaving it alone lets the vanilla method run as usual.
+	// Override vanilla's result only for entities tracked by the scanner.
 	@Inject(method = "shouldEntityAppearGlowing", at = @At("HEAD"), cancellable = true)
 	private void cobblemonassistant$glowIfTracked(Entity entity, CallbackInfoReturnable<Boolean> cir) {
 		if (GlowTracker.get(entity.getId()) != null) {

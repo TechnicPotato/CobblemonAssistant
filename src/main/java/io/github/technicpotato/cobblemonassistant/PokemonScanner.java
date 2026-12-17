@@ -18,19 +18,17 @@ import net.minecraft.world.entity.Entity;
  * Finds Cobblemon Pokémon in the client's world, reports each interesting one once, and
  * keeps GlowTracker up to date with the ones in range.
  *
- * Everything here comes from the entity's synced data: the small set of values the
- * server sends with every Pokémon entity so the client can render it. That is the
- * honest limit of what a client mod can know (no IVs, nature or moves for wild ones).
+ * It uses only the entity data synchronized to the client for rendering.
  */
 public class PokemonScanner {
 
 	/** What the client knows about one Pokémon entity. */
 	public record Sighting(
 			UUID uuid,
-			String species,       // e.g. "cobblemon:pikachu"
-			Set<String> aspects,  // visual traits, e.g. "shiny", "alolan"
-			int level,            // the level shown on its name label
-			boolean wild,         // no owner
+			String species,
+			Set<String> aspects,
+			int level,
+			boolean wild,
 			boolean alpha,
 			BlockPos pos) {
 
@@ -39,9 +37,10 @@ public class PokemonScanner {
 		}
 	}
 
-	// Every Pokémon UUID we've already looked at this session. Deliberately not cleared
-	// when a Pokémon leaves range: a shiny walking in and out of the edge of range
-	// should not alert you over and over. Cleared when you change world or server.
+	// Every Pokémon UUID we've already reported this session. Only matches are stored, so a
+	// Pokémon that starts matching later (its species added, or its category switched on) is
+	// still reported once. Not cleared when a Pokémon leaves range, so one at the edge of range
+	// isn't reported over and over. Cleared when you change world or server.
 	private final Set<UUID> seen = new HashSet<>();
 
 	private final LegendaryList legendaries;
@@ -59,18 +58,17 @@ public class PokemonScanner {
 		// Built from scratch each scan, so Pokémon that were caught or left drop out.
 		Map<Integer, Category> glowing = new HashMap<>();
 		for (Entity entity : level.entitiesForRendering()) {
-			// Pattern matching instanceof: checks the type and casts in one step.
 			if (!(entity instanceof PokemonEntity pokemon)) continue;
 
 			Sighting sighting = read(pokemon);
-			// Not synced yet. Don't mark it seen, so we look again next scan.
+			// Keep checking until the species data has synced.
 			if (sighting == null) continue;
 
 			Category category = classify(sighting);
 			if (category != null) glowing.put(entity.getId(), category);
 
-			// Set.add returns false if it was already there, so this is "first time only".
-			if (seen.add(sighting.uuid()) && category != null) {
+			// category is checked first, so non-matching Pokémon are never added to seen.
+			if (category != null && seen.add(sighting.uuid())) {
 				found.add(new Match(sighting, category));
 			}
 		}
@@ -86,8 +84,7 @@ public class PokemonScanner {
 	private static Sighting read(PokemonEntity pokemon) {
 		SynchedEntityData data = pokemon.getEntityData();
 
-		// These keys are static fields on PokemonEntity (Kotlin @JvmStatic, so Java
-		// sees getters). The server fills them in; until then species is "".
+		// Species is empty until the server has synced this entity.
 		String species = data.get(PokemonEntity.getSPECIES());
 		if (species.isEmpty()) return null;
 

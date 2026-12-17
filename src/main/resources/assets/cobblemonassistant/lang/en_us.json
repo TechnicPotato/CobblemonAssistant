@@ -5,6 +5,7 @@
 	"screen.cobblemonassistant.color": "Colour",
 	"screen.cobblemonassistant.presets": "Preset colours",
 	"screen.cobblemonassistant.save": "Save",
+	"screen.cobblemonassistant.save_failed": "Couldn't save settings - see the log",
 	"screen.cobblemonassistant.species": "Species name",
 	"screen.cobblemonassistant.suggestions": "Suggestions",
 	"screen.cobblemonassistant.tracking": "Tracking",

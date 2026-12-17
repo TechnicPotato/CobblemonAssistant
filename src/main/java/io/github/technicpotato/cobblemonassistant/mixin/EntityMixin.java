@@ -14,11 +14,9 @@ import io.github.technicpotato.cobblemonassistant.GlowTracker;
 @Mixin(Entity.class)
 public class EntityMixin {
 
-	// Vanilla uses the team's colour, or white without a team.
 	@Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true)
 	private void cobblemonassistant$categoryColor(CallbackInfoReturnable<Integer> cir) {
-		// This code is merged into Entity, so "this" is the entity. The compiler only sees
-		// an EntityMixin, so the cast has to go through Object.
+		// Mixin code runs on Entity even though Java sees this as EntityMixin.
 		Entity self = (Entity) (Object) this;
 		Category category = GlowTracker.get(self.getId());
 		if (category != null) {
