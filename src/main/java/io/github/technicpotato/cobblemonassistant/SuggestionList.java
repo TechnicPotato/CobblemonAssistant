@@ -11,7 +11,7 @@ import net.minecraft.client.gui.navigation.FocusNavigationEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
-/** The species suggestions in SettingsScreen, which handles the keyboard for them. */
+/** The species suggestions in SpeciesTab, which handles the keyboard for them. */
 class SuggestionList extends AbstractWidget {
 	static final int ROW_HEIGHT = 12;
 	private static final int TEXT = 0xFFFFFF;

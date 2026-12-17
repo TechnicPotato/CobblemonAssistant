@@ -10,7 +10,7 @@ Current features:
 
 - Custom species, shiny, legendary, and alpha categories, in that priority order. Custom is shown to players as "Tracked"; the code and config file keep `CUSTOM`.
 - Configurable category toggles and outline colours; custom entries match species across forms.
-- A `;` keybind opens the settings screen, with colour presets and a typo-tolerant species search. Settings are saved to `config/cobblemonassistant.json`.
+- A `;` keybind opens the settings screen, with General, Species, and Discord tabs, colour presets, and a typo-tolerant species search. Settings are saved to `config/cobblemonassistant.json`.
 - Each matching Pokémon is logged once with category, species, level, and position, including one that starts matching after a settings change.
 - A HUD list shows the five nearest tracked Pokémon with distance, a direction arrow, and icons for shiny, legendary, and alpha. The player picks its corner or turns it off.
 - Optional Discord notifications: new finds are posted to the player's webhook, with a switch per category. Off until a webhook is set.
@@ -46,10 +46,12 @@ Target COBBLEVERSE: Minecraft 1.21.1, Fabric, Cobblemon 1.8.4. Build against Cob
 4. The scanner reads synced fields from each `PokemonEntity`, classifies wild Pokémon using `Config` and `LegendaryList`, rebuilds `GlowTracker`, and returns the matches it has not reported yet for logging.
 5. `MinecraftMixin` makes tracked entities glow. `EntityMixin` supplies the category colour and allows tracked Pokémon through vanilla's render-distance check. Both use cheap `GlowTracker` lookups during rendering.
 6. After each scan, `HudList` keeps the five nearest matches from `PokemonScanner.inRange`. Each frame it draws them in the corner set by `HudPosition`, with `Compass` working out the arrow.
-7. `DiscordNotifier` gets the scan's new matches, builds one message with an embed per category, and queues it for its background thread. `DiscordScreen` edits the same draft as `SettingsScreen`, which is the only one that saves it.
+7. `DiscordNotifier` gets the scan's new matches, builds one message with an embed per category, and queues it for its background thread.
 
-`LegendaryList` reads Cobblemon's bundled species JSON once at startup (see Gotchas). `SettingsScreen` edits a detached config draft; `SpeciesListWidget` manages the custom species list. Its helpers:
+`LegendaryList` reads Cobblemon's bundled species JSON once at startup (see Gotchas). `SettingsScreen` holds a detached config draft, the tab bar, and Save and Cancel. `problem()` checks the whole draft every tick, so a mistake on a hidden tab still blocks Save and says why. `GeneralTab`, `SpeciesTab`, and `DiscordTab` extend `SettingsTab` and edit the same draft. Their helpers:
 
+- `SpeciesNames`: looks up Cobblemon species by name or ID. Also used by `HudList` and `SpeciesListWidget`.
+- `SpeciesListWidget`: the scrolling list of custom species, with Remove buttons.
 - `SpeciesSearch`: normalizes, ranks, and typo-matches species names. Plain Java with no Minecraft types.
 - `SuggestionList`: draws the suggestions under the species box and tracks which one is highlighted.
 - `SwatchStrip`: the 16 clickable preset colours in each category row.
@@ -109,6 +111,7 @@ There are two halves to the project: build-time files (everything Gradle reads) 
 - **Webhooks and the sender thread.** A webhook is just a secret address: sending means one HTTP POST, and waiting for the reply would freeze the game thread. `DiscordNotifier` uses a single-thread executor, which is also the queue. It pauses 500 ms between messages, and if Discord answers 429 it waits for `Retry-After` and tries once more. It's a daemon thread, so it can't keep the game from closing.
 - **Events and callbacks.** Fabric API puts hooks into Minecraft and lets mods register functions to run there, so we rarely need to patch Minecraft ourselves.
 - **Mixins.** Where no event exists, a mixin edits a Minecraft class as Fabric Loader loads it. Its methods are merged into the target class, so inside `EntityMixin`, `this` really is the `Entity`. The compiler doesn't know that, which is why we cast through `Object`. `@Inject` at `HEAD` runs our code first, and `cir.setReturnValue(...)` returns early with our answer. Doing nothing lets the vanilla method carry on. Keep mixins tiny: they run inside Minecraft's own code.
+- **Tabs.** Vanilla's `TabManager` adds a tab's widgets to the screen when it opens and removes them when it closes, so everything a tab shows must be a widget. A removed text box keeps the keyboard focus, so `SettingsScreen` clears it after Ctrl+Tab. After a resize, Minecraft calls `repositionElements` instead of `init`, so tabs keep their state.
 - **Registries and IDs.** Minecraft names every entity type, item and block with a `namespace:path` ID, such as `minecraft:cow`. Cobblemon names species the same way: `cobblemon:pikachu`.
 
 ### Explaining it in 30 seconds
@@ -124,7 +127,8 @@ Numbered as in the README.
 - **Steps 4-5, complete:** config file and in-game settings for categories, colours, and custom species.
 - **Step 5.1, complete:** species search and colour presets.
 - **Step 6, complete:** nearby HUD list with distance, direction, and a choice of corner.
-- **Step 7, complete:** optional Discord notifications, with their own settings screen.
+- **Step 7, complete:** optional Discord notifications.
+- **Step 7.1, complete:** settings split into tabs, so the species list has room at large GUI scales.
 
 ## Git workflow
 

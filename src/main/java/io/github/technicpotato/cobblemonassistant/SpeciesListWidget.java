@@ -50,7 +50,7 @@ class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.R
 		private final Button removeButton;
 
 		Row(String speciesId) {
-			Species species = SettingsScreen.findSpecies(speciesId);
+			Species species = SpeciesNames.find(speciesId);
 			name = species == null ? speciesId : species.getTranslatedName().getString();
 			nameColor = species == null ? UNKNOWN : WHITE;
 			removeButton = Button.builder(Component.translatable("screen.cobblemonassistant.remove"),

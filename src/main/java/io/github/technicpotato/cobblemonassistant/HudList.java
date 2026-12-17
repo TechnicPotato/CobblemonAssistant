@@ -48,7 +48,7 @@ class HudList implements HudRenderCallback {
 		String icons = (sighting.shiny() ? "★" : "")
 				+ (sighting.legendary() ? "◆" : "")
 				+ (sighting.alpha() ? "α" : "");
-		String name = SettingsScreen.displayName(sighting.species());
+		String name = SpeciesNames.display(sighting.species());
 		return icons.isEmpty() ? name : icons + " " + name;
 	}
 

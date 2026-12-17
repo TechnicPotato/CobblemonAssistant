@@ -49,24 +49,27 @@ There's no download yet, so for now you need to build the jar yourself.
 
 Press `;` in a world to open the settings. You can change the key under **Options > Controls > Key Binds > Cobblemon Assistant**.
 
-- **Categories:** switch each one on or off, and click a colour to use it. For any other colour, type it as `#RRGGBB`. The larger square shows your choice.
-- **Nearby list:** choose which corner it goes in, or turn it off.
+The settings are in three tabs. Click one, or press Ctrl+Tab to go to the next.
+
+- **General:** switch each category on or off, and click a colour to use it. For any other colour, type it as `#RRGGBB`. The larger square shows your choice. You can also choose which corner the nearby list goes in, or turn it off.
 - **Species:** start typing a name and pick from the suggestions to track that Pokémon in any form. Capitals, accents, spaces and punctuation don't matter, and small typos are fine: `garados` finds Gyarados. Typing also filters the list of species you already track.
+
+- **Discord:** send finds to a Discord channel. See [Discord notifications](#discord-notifications).
 
 In the species box, Up and Down choose a suggestion, Enter adds it, and Tab completes its name.
 
-**Save** applies your changes straight away. **Cancel** or Esc throws them away. The game doesn't pause while the screen is open, so find somewhere safe first.
+**Save** applies your changes on every tab straight away. **Cancel** or Esc throws them all away. If Save is greyed out, the red message above it says what to fix. The game doesn't pause while the screen is open, so find somewhere safe first.
 
 ### Discord notifications
 
 These are off until you add a webhook, which is an address that lets the mod post in one Discord channel:
 
 1. In Discord, open the channel's settings and go to **Integrations > Webhooks > New Webhook**. Then choose **Copy Webhook URL**.
-2. In game, press `;`, click **Discord...** and paste it into the box. It shows as `****`, so it can't be read from a screenshot.
+2. In game, press `;`, open the **Discord** tab and paste it into the box. It shows as `****`, so it can't be read from a screenshot.
 3. Click **Send test message** and check your channel.
-4. Click **Done**, then **Save**.
+4. Click **Save**.
 
-New finds are then posted with their level, distance and coordinates. You can switch messages off for each category on the same screen. To stop them all, empty the box.
+New finds are then posted with their level, distance and coordinates. You can switch messages off for each category on the same tab. To stop them all, empty the box.
 
 - **Everyone in the channel can see the coordinates.**
 - **Keep the webhook address private.** Anyone who has it can post in your channel. It's stored in your settings file, so don't share that file either. If it gets out, delete the webhook in Discord and make a new one.
@@ -144,6 +147,7 @@ The mod can't be tested with Gradle's `runClient`, because Cobblemon crashes the
 | 5.1 | Colour swatches and a forgiving species search | Done |
 | 6 | On-screen list of nearby finds, with distance and direction | Done |
 | 7 | Discord notifications | Done |
+| 7.1 | Settings in tabs | Done |
 
 ## Finding your way around the code
 
@@ -155,11 +159,13 @@ The code is in `src/main/java/io/github/technicpotato/cobblemonassistant/`:
 | `PokemonScanner` | Finds wild Pokémon and sorts them into categories |
 | `Category` | The categories and their default colours |
 | `Config` | Reads and saves your settings file |
-| `SettingsScreen` | The in-game settings |
-| `DiscordScreen` | The Discord settings |
+| `SettingsScreen` | The in-game settings: the tabs, Save and Cancel |
+| `SettingsTab` | What every tab has in common |
+| `GeneralTab`, `SpeciesTab`, `DiscordTab` | The tabs |
 | `SwatchStrip` | The colours to click on |
 | `SuggestionList` | The suggestions under the species box |
 | `SpeciesListWidget` | The scrolling list of species you track |
+| `SpeciesNames` | Looks up a species by its name or ID |
 | `SpeciesSearch` | Finds species by name, even with typos |
 | `LegendaryList` | Works out which species count as legendary |
 | `GlowTracker` | Remembers what should be glowing right now |
