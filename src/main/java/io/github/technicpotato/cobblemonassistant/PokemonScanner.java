@@ -70,7 +70,6 @@ public class PokemonScanner {
 			if (sighting == null) continue;
 
 			Category category = classify(sighting);
-			// Before touching seen, so Pokémon that don't match are never added to it.
 			if (category == null) continue;
 
 			Match match = new Match(sighting, category);

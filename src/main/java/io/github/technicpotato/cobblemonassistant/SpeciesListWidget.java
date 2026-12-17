@@ -12,10 +12,7 @@ import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.narration.NarratableEntry;
 import net.minecraft.network.chat.Component;
 
-/**
- * The scrolling list of custom species in SettingsScreen, with a Remove button on each row.
- * Minecraft's ContainerObjectSelectionList does the scrolling, and we describe one row.
- */
+/** Scrollable custom-species list with a Remove button on each row. */
 class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.Row> {
 	private static final int ROW_HEIGHT = 22;
 	private static final int BUTTON_WIDTH = 44;

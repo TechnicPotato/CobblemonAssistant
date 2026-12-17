@@ -44,7 +44,7 @@ class HudList implements HudRenderCallback {
 	}
 
 	// Shows every trait, since the colour only shows the highest-priority category.
-	private static String label(PokemonScanner.Sighting sighting) {
+	static String label(PokemonScanner.Sighting sighting) {
 		String icons = (sighting.shiny() ? "★" : "")
 				+ (sighting.legendary() ? "◆" : "")
 				+ (sighting.alpha() ? "α" : "");

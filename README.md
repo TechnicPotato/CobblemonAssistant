@@ -8,7 +8,7 @@ Wild Pokémon in these categories get a coloured outline that you can see throug
 
 | Category | Default colour | Includes |
 |---|---|---|
-| Custom | Cyan | Any species you add to your own list |
+| Tracked | Cyan | Any species you add to your own list |
 | Shiny | Gold | Any shiny |
 | Legendary | Purple | Legendaries, mythicals, Ultra Beasts and Paradox Pokémon |
 | Alpha | Red | Any alpha |
@@ -26,6 +26,8 @@ A small list in the corner of the screen shows the five nearest, with the distan
 ```
 
 ★ means shiny, ◆ legendary and α alpha. The arrow shows the direction across the ground, not whether the Pokémon is above or below you.
+
+It can also send each find to a Discord channel, if you [set that up](#discord-notifications).
 
 Range depends on what the server sends to your game, which is usually about 80 blocks.
 
@@ -55,6 +57,21 @@ In the species box, Up and Down choose a suggestion, Enter adds it, and Tab comp
 
 **Save** applies your changes straight away. **Cancel** or Esc throws them away. The game doesn't pause while the screen is open, so find somewhere safe first.
 
+### Discord notifications
+
+These are off until you add a webhook, which is an address that lets the mod post in one Discord channel:
+
+1. In Discord, open the channel's settings and go to **Integrations > Webhooks > New Webhook**. Then choose **Copy Webhook URL**.
+2. In game, press `;`, click **Discord...** and paste it into the box. It shows as `****`, so it can't be read from a screenshot.
+3. Click **Send test message** and check your channel.
+4. Click **Done**, then **Save**.
+
+New finds are then posted with their level, distance and coordinates. You can switch messages off for each category on the same screen. To stop them all, empty the box.
+
+- **Everyone in the channel can see the coordinates.**
+- **Keep the webhook address private.** Anyone who has it can post in your channel. It's stored in your settings file, so don't share that file either. If it gets out, delete the webhook in Discord and make a new one.
+- Leaving a world and coming back reports the Pokémon there again.
+
 ### Editing the file instead
 
 The settings are stored in `config/cobblemonassistant.json` in your game folder. You can edit it in any text editor while the game is closed:
@@ -62,19 +79,22 @@ The settings are stored in `config/cobblemonassistant.json` in your game folder.
 ```json
 {
   "categories": {
-    "CUSTOM": { "enabled": true, "color": "#40E0FF" },
-    "SHINY": { "enabled": true, "color": "#FFD700" },
-    "LEGENDARY": { "enabled": true, "color": "#B44CFF" },
-    "ALPHA": { "enabled": false, "color": "#FF4040" }
+    "CUSTOM": { "enabled": true, "color": "#40E0FF", "notify": true },
+    "SHINY": { "enabled": true, "color": "#FFD700", "notify": true },
+    "LEGENDARY": { "enabled": true, "color": "#B44CFF", "notify": true },
+    "ALPHA": { "enabled": false, "color": "#FF4040", "notify": true }
   },
   "customSpecies": ["Vulpix", "Mr. Mime"],
-  "hud": "TOP_LEFT"
+  "hud": "TOP_LEFT",
+  "webhookUrl": ""
 }
 ```
 
-This example tracks every Vulpix and Mr. Mime, and turns alphas off.
+This example tracks every Vulpix and Mr. Mime, and turns alphas off. `CUSTOM` is the Tracked category.
 
 `hud` is where the nearby list goes: `TOP_LEFT`, `TOP_RIGHT`, `BOTTOM_LEFT`, `BOTTOM_RIGHT` or `OFF`.
+
+`notify` is whether a category's finds are sent to Discord, and `webhookUrl` is where they go.
 
 In the file, spell names in full and without accents, such as `flabebe`. For Nidoran, write `nidoranf` or `nidoranm`.
 
@@ -123,7 +143,7 @@ The mod can't be tested with Gradle's `runClient`, because Cobblemon crashes the
 | 5 | In-game settings screen | Done |
 | 5.1 | Colour swatches and a forgiving species search | Done |
 | 6 | On-screen list of nearby finds, with distance and direction | Done |
-| 7 | Discord notifications | Next |
+| 7 | Discord notifications | Done |
 
 ## Finding your way around the code
 
@@ -136,6 +156,7 @@ The code is in `src/main/java/io/github/technicpotato/cobblemonassistant/`:
 | `Category` | The categories and their default colours |
 | `Config` | Reads and saves your settings file |
 | `SettingsScreen` | The in-game settings |
+| `DiscordScreen` | The Discord settings |
 | `SwatchStrip` | The colours to click on |
 | `SuggestionList` | The suggestions under the species box |
 | `SpeciesListWidget` | The scrolling list of species you track |
@@ -145,6 +166,7 @@ The code is in `src/main/java/io/github/technicpotato/cobblemonassistant/`:
 | `HudList` | Draws the nearby list |
 | `HudPosition` | The corners it can go in |
 | `Compass` | Works out which way the arrows point |
+| `DiscordNotifier` | Sends finds to Discord in the background |
 | `mixin/` | Small hooks into Minecraft that draw the glow |
 
 [CLAUDE.md](CLAUDE.md) explains how it all works, along with the design decisions and the git workflow.

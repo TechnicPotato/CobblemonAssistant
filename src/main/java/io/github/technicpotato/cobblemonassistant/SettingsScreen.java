@@ -32,10 +32,13 @@ public class SettingsScreen extends Screen {
 	private static final int ROW_HEIGHT = 22;
 	private static final int SWATCH_SIZE = 18;
 	private static final int COLUMN_WIDTH = 145;
+	private static final int BUTTON_WIDTH = 94;
+	private static final int MAX_SUGGESTIONS = 8;
 
 	// Keep edits here because init() rebuilds widgets after a resize.
 	private final Config.FileContents draft = Config.draft();
 	private final SpeciesSearch search = buildSearch();
+	private final DiscordNotifier notifier;
 	private Button saveButton;
 	private EditBox speciesBox;
 	private SuggestionList suggestions;
@@ -44,8 +47,9 @@ public class SettingsScreen extends Screen {
 	private Component speciesError = Component.empty();
 	private Component saveError = Component.empty();
 
-	public SettingsScreen() {
+	SettingsScreen(DiscordNotifier notifier) {
 		super(Component.translatable("screen.cobblemonassistant.settings"));
+		this.notifier = notifier;
 		draft.customSpecies = new ArrayList<>(Config.toIds(draft.customSpecies));
 	}
 
@@ -58,22 +62,24 @@ public class SettingsScreen extends Screen {
 		addSpeciesSection();
 
 		int buttonsY = height - 28;
+		addRenderableWidget(Button.builder(Component.translatable("screen.cobblemonassistant.discord"),
+						button -> minecraft.setScreen(new DiscordScreen(this, draft, notifier)))
+				.bounds(rowLeft(), buttonsY, BUTTON_WIDTH, 20).build());
 		saveButton = addRenderableWidget(Button.builder(Component.translatable("screen.cobblemonassistant.save"), button -> {
 			if (Config.apply(draft)) {
 				onClose();
 			} else {
 				saveError = Component.translatable("screen.cobblemonassistant.save_failed");
 			}
-		}).bounds(width / 2 - 104, buttonsY, 100, 20).build());
+		}).bounds(rowLeft() + BUTTON_WIDTH + 8, buttonsY, BUTTON_WIDTH, 20).build());
 		addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, button -> onClose())
-				.bounds(width / 2 + 4, buttonsY, 100, 20).build());
+				.bounds(rowLeft() + 2 * (BUTTON_WIDTH + 8), buttonsY, BUTTON_WIDTH, 20).build());
 		updateSaveButton();
 	}
 
 	private void addCategoryRow(Category category) {
 		Config.FileCategory entry = draft.categories.get(category.name());
-		Component name = Component.translatable(
-				"category.cobblemonassistant." + category.name().toLowerCase(Locale.ROOT));
+		Component name = category.displayName();
 		int left = rowLeft();
 		int y = rowY(category);
 
@@ -130,16 +136,17 @@ public class SettingsScreen extends Screen {
 				.bounds(left + COLUMN_WIDTH - 38, y, 38, 20).build());
 
 		int suggestionsY = y + 24;
-		maxSuggestions = Math.min(8, (bottom - suggestionsY) / SuggestionList.ROW_HEIGHT);
+		maxSuggestions = Math.clamp((bottom - suggestionsY) / SuggestionList.ROW_HEIGHT, 0, MAX_SUGGESTIONS);
 		suggestions = addRenderableWidget(new SuggestionList(left, suggestionsY, COLUMN_WIDTH, this::addSpecies));
 
 		addRenderableOnly(new StringWidget(right, y, COLUMN_WIDTH, 10,
 				Component.translatable("screen.cobblemonassistant.tracking"), font).alignLeft());
 		int listY = y + 12;
-		speciesList = addRenderableWidget(new SpeciesListWidget(minecraft, right, listY, COLUMN_WIDTH, bottom - listY, id -> {
-			draft.customSpecies.remove(id);
-			showTracked();
-		}));
+		speciesList = addRenderableWidget(new SpeciesListWidget(
+				minecraft, right, listY, COLUMN_WIDTH, Math.max(0, bottom - listY), id -> {
+					draft.customSpecies.remove(id);
+					showTracked();
+				}));
 
 		onSpeciesTyped(typed);
 	}

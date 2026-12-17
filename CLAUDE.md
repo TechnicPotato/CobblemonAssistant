@@ -8,11 +8,12 @@ Cobblemon Assistant is a client-only Fabric mod for Minecraft 1.21.1 and Cobblem
 
 Current features:
 
-- Custom species, shiny, legendary, and alpha categories, in that priority order.
+- Custom species, shiny, legendary, and alpha categories, in that priority order. Custom is shown to players as "Tracked"; the code and config file keep `CUSTOM`.
 - Configurable category toggles and outline colours; custom entries match species across forms.
 - A `;` keybind opens the settings screen, with colour presets and a typo-tolerant species search. Settings are saved to `config/cobblemonassistant.json`.
 - Each matching Pokémon is logged once with category, species, level, and position, including one that starts matching after a settings change.
 - A HUD list shows the five nearest tracked Pokémon with distance, a direction arrow, and icons for shiny, legendary, and alpha. The player picks its corner or turns it off.
+- Optional Discord notifications: new finds are posted to the player's webhook, with a switch per category. Off until a webhook is set.
 
 Only wild Pokémon qualify. Legendary labels are `legendary`, `mythical`, `ultra_beast`, and `paradox`. Chat parsing is out of scope. The client only sees data synchronized by the server; do not assume wild Pokémon IVs, EVs, nature, or moves are available.
 
@@ -45,6 +46,7 @@ Target COBBLEVERSE: Minecraft 1.21.1, Fabric, Cobblemon 1.8.4. Build against Cob
 4. The scanner reads synced fields from each `PokemonEntity`, classifies wild Pokémon using `Config` and `LegendaryList`, rebuilds `GlowTracker`, and returns the matches it has not reported yet for logging.
 5. `MinecraftMixin` makes tracked entities glow. `EntityMixin` supplies the category colour and allows tracked Pokémon through vanilla's render-distance check. Both use cheap `GlowTracker` lookups during rendering.
 6. After each scan, `HudList` keeps the five nearest matches from `PokemonScanner.inRange`. Each frame it draws them in the corner set by `HudPosition`, with `Compass` working out the arrow.
+7. `DiscordNotifier` gets the scan's new matches, builds one message with an embed per category, and queues it for its background thread. `DiscordScreen` edits the same draft as `SettingsScreen`, which is the only one that saves it.
 
 `LegendaryList` reads Cobblemon's bundled species JSON once at startup (see Gotchas). `SettingsScreen` edits a detached config draft; `SpeciesListWidget` manages the custom species list. Its helpers:
 
@@ -61,6 +63,8 @@ Text shown in-game belongs in `assets/cobblemonassistant/lang/en_us.json`.
 - Glow mixins run frequently. Do not scan the world or parse config from a mixin.
 - `GlowTracker` publishes immutable map snapshots. Mixins need static access because Minecraft invokes the injected methods directly.
 - Config parsing must tolerate missing fields and preserve malformed files until the player chooses to save. Never log secrets or add machine-specific paths to tracked files.
+- **Never log or print the webhook URL.** It lives only in the player's config file (and its `.tmp` and `.broken` copies). Exception messages can contain it, so `DiscordNotifier` logs only the exception type or HTTP status, and `Config` cuts the JSON path from parse errors. If one is ever pushed, delete it in Discord and make a new one.
+- Only the game thread may touch the world, entities, or screens. `DiscordNotifier` hands its thread finished text, and results come back through `minecraft.execute`.
 - Iris/shaders may affect outlines; verify in COBBLEVERSE with shaders on and off when changing rendering code.
 - This is an ESP-style feature. A server may prohibit it; do not describe it as server-authorized.
 
@@ -101,7 +105,8 @@ There are two halves to the project: build-time files (everything Gradle reads) 
 ### Concepts worth knowing
 
 - **Client vs server.** Even in single-player, a server runs the world and the client only displays it. The client knows only what the server sends: entities within tracking range, walls or not. That's why a glow can show Pokémon behind walls: the client already has them.
-- **Ticks.** The game loop runs 20 times a second. Anything we do on a tick must be quick, or the game stutters. Slow work, such as network calls to Discord, has to go on another thread.
+- **Ticks.** The game loop runs 20 times a second. Anything we do on a tick must be quick, or the game stutters. Slow work, such as network calls, has to go on another thread.
+- **Webhooks and the sender thread.** A webhook is just a secret address: sending means one HTTP POST, and waiting for the reply would freeze the game thread. `DiscordNotifier` uses a single-thread executor, which is also the queue. It pauses 500 ms between messages, and if Discord answers 429 it waits for `Retry-After` and tries once more. It's a daemon thread, so it can't keep the game from closing.
 - **Events and callbacks.** Fabric API puts hooks into Minecraft and lets mods register functions to run there, so we rarely need to patch Minecraft ourselves.
 - **Mixins.** Where no event exists, a mixin edits a Minecraft class as Fabric Loader loads it. Its methods are merged into the target class, so inside `EntityMixin`, `this` really is the `Entity`. The compiler doesn't know that, which is why we cast through `Object`. `@Inject` at `HEAD` runs our code first, and `cir.setReturnValue(...)` returns early with our answer. Doing nothing lets the vanilla method carry on. Keep mixins tiny: they run inside Minecraft's own code.
 - **Registries and IDs.** Minecraft names every entity type, item and block with a `namespace:path` ID, such as `minecraft:cow`. Cobblemon names species the same way: `cobblemon:pikachu`.
@@ -119,12 +124,7 @@ Numbered as in the README.
 - **Steps 4-5, complete:** config file and in-game settings for categories, colours, and custom species.
 - **Step 5.1, complete:** species search and colour presets.
 - **Step 6, complete:** nearby HUD list with distance, direction, and a choice of corner.
-- **Step 7, planned:** optional Discord notifications through a queued, rate-limited background sender.
-  - Add the webhook URL (empty by default) and a notify toggle per category to `Config`.
-  - `DiscordNotifier` POSTs `{"content": "..."}` to the webhook from a background thread, using `java.net.http.HttpClient`, for new matches in categories with notify on. Include species, category, level, and coordinates.
-  - Queue messages and limit the rate. Discord allows about 5 requests per 2 seconds, and adding a common species can report several Pokémon at once.
-  - Never log or print the webhook URL.
-  - Done when a spawned shiny sends exactly one message.
+- **Step 7, complete:** optional Discord notifications, with their own settings screen.
 
 ## Git workflow
 

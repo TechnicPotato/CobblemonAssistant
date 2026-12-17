@@ -25,26 +25,27 @@ import com.google.gson.JsonParseException;
 public final class Config {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
-	/** JSON representation of the config file. */
 	static class FileContents {
 		Map<String, FileCategory> categories = new LinkedHashMap<>();
 		List<String> customSpecies;
 		HudPosition hud;
+		String webhookUrl;
 	}
 
 	static class FileCategory {
 		Boolean enabled; // Nullable so a missing value differs from false.
 		String color;
+		Boolean notify;
 	}
 
-	/** Validated settings for one category. */
-	private record Settings(boolean enabled, int color) {}
+	private record Settings(boolean enabled, int color, boolean notifies) {}
 
 	private static Path file;
 	private static boolean fileIsBroken = false;
 	private static FileContents contents = new FileContents();
 	private static Map<Category, Settings> settings = check(contents);
 	private static Set<String> customSpecies = Set.of();
+	private static String webhookUrl = "";
 
 	private Config() {}
 
@@ -55,6 +56,15 @@ public final class Config {
 	/** The outline colour, as 0xRRGGBB. */
 	public static int color(Category category) {
 		return settings.get(category).color();
+	}
+
+	static boolean notifies(Category category) {
+		return settings.get(category).notifies();
+	}
+
+	/** Empty when notifications are off. A secret: never log it. */
+	static String webhookUrl() {
+		return webhookUrl;
 	}
 
 	static HudPosition hudPosition() {
@@ -76,7 +86,9 @@ public final class Config {
 			} catch (IOException | JsonParseException e) {
 				fileIsBroken = true;
 				// Preserve the invalid file so it can be recovered or backed up on save.
-				CobblemonAssistant.LOG.error("Can't read {}, so using the default settings: {}", file, e.getMessage());
+				// Gson ends its messages with the path to the mistake, which can include a misplaced webhook URL.
+				String reason = String.valueOf(e.getMessage()).replaceFirst("(?s) path .*", "");
+				CobblemonAssistant.LOG.error("Can't read {}, so using the default settings: {}", file, reason);
 				return;
 			}
 		}
@@ -116,6 +128,12 @@ public final class Config {
 		settings = check(contents);
 		customSpecies = toIds(contents.customSpecies);
 		CobblemonAssistant.LOG.info("Custom species: {}", customSpecies);
+
+		String url = contents.webhookUrl.strip();
+		webhookUrl = isWebhook(url) ? url : "";
+		if (!url.isEmpty() && webhookUrl.isEmpty()) {
+			CobblemonAssistant.LOG.warn("webhookUrl isn't a Discord webhook address, so notifications are off");
+		}
 	}
 
 	/** Fills missing values with defaults and reports whether the file changed. */
@@ -128,6 +146,10 @@ public final class Config {
 		// Gson also gives null for a position it doesn't recognise.
 		if (contents.hud == null) {
 			contents.hud = HudPosition.TOP_LEFT;
+			changed = true;
+		}
+		if (contents.webhookUrl == null) {
+			contents.webhookUrl = "";
 			changed = true;
 		}
 		for (Category category : Category.values()) {
@@ -144,6 +166,10 @@ public final class Config {
 				entry.color = formatColor(category.defaultColor);
 				changed = true;
 			}
+			if (entry.notify == null) {
+				entry.notify = true;
+				changed = true;
+			}
 		}
 		return changed;
 	}
@@ -153,7 +179,8 @@ public final class Config {
 		Map<Category, Settings> checked = new EnumMap<>(Category.class);
 		for (Category category : Category.values()) {
 			FileCategory entry = contents.categories.get(category.name());
-			checked.put(category, new Settings(entry.enabled, parseColor(entry.color, category.defaultColor)));
+			checked.put(category, new Settings(
+					entry.enabled, parseColor(entry.color, category.defaultColor), entry.notify));
 		}
 		return checked;
 	}
@@ -191,6 +218,12 @@ public final class Config {
 		}
 		CobblemonAssistant.LOG.warn("Colour \"{}\" isn't in the form #RRGGBB, so using the default", text);
 		return fallback;
+	}
+
+	/** Whether this is a Discord webhook address, so finds can't be sent to another site by mistake. */
+	static boolean isWebhook(String url) {
+		// Discord's test versions use ptb. or canary., and old addresses use discordapp.com.
+		return url.matches("https://(ptb\\.|canary\\.)?discord(app)?\\.com/api/webhooks/\\d+/[\\w-]+");
 	}
 
 	private static boolean write(FileContents toSave) {

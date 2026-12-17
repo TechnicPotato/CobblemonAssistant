@@ -1,5 +1,9 @@
 package io.github.technicpotato.cobblemonassistant;
 
+import java.util.Locale;
+
+import net.minecraft.network.chat.Component;
+
 /** Categories are ordered by classification priority and hold their default settings. */
 public enum Category {
 	CUSTOM(0x40E0FF, true),     // cyan
@@ -13,5 +17,9 @@ public enum Category {
 	Category(int defaultColor, boolean defaultEnabled) {
 		this.defaultColor = defaultColor;
 		this.defaultEnabled = defaultEnabled;
+	}
+
+	Component displayName() {
+		return Component.translatable("category.cobblemonassistant." + name().toLowerCase(Locale.ROOT));
 	}
 }

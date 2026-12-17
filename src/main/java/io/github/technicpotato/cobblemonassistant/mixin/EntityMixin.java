@@ -10,7 +10,7 @@ import io.github.technicpotato.cobblemonassistant.Category;
 import io.github.technicpotato.cobblemonassistant.Config;
 import io.github.technicpotato.cobblemonassistant.GlowTracker;
 
-/** Picks the outline colour of tracked Pokémon, and keeps them drawn at any distance. */
+/** Sets tracked Pokémon's outline colour and bypasses vanilla render-distance culling. */
 @Mixin(Entity.class)
 public class EntityMixin {
 

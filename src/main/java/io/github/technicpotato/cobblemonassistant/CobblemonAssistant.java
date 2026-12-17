@@ -1,5 +1,7 @@
 package io.github.technicpotato.cobblemonassistant;
 
+import java.util.List;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -11,11 +13,7 @@ import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Entry point. Fabric Loader finds this class through "entrypoints.client" in fabric.mod.json
- * and calls onInitializeClient() once while the game starts. It only wires things together;
- * each job lives in its own class.
- */
+/** Fabric client entrypoint; registers the scanner, HUD, settings key, and notifier. */
 public class CobblemonAssistant implements ClientModInitializer {
 	public static final String MOD_ID = "cobblemonassistant";
 	public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
@@ -26,6 +24,8 @@ public class CobblemonAssistant implements ClientModInitializer {
 	private final PokemonScanner scanner = new PokemonScanner(LegendaryList.load());
 
 	private final HudList hudList = new HudList();
+
+	private final DiscordNotifier notifier = new DiscordNotifier();
 
 	private final KeyMapping settingsKey = new KeyMapping(
 			"key.cobblemonassistant.settings", GLFW.GLFW_KEY_SEMICOLON, "key.categories.cobblemonassistant");
@@ -47,13 +47,14 @@ public class CobblemonAssistant implements ClientModInitializer {
 		}
 
 		while (settingsKey.consumeClick()) {
-			client.setScreen(new SettingsScreen());
+			client.setScreen(new SettingsScreen(notifier));
 		}
 
 		if (++ticksSinceScan < SCAN_INTERVAL_TICKS) return;
 		ticksSinceScan = 0;
 
-		for (PokemonScanner.Match match : scanner.scan(client.level)) {
+		List<PokemonScanner.Match> found = scanner.scan(client.level);
+		for (PokemonScanner.Match match : found) {
 			PokemonScanner.Sighting s = match.sighting();
 			LOG.info("Spotted {} {} lv{} at {}",
 					match.category(),
@@ -61,6 +62,9 @@ public class CobblemonAssistant implements ClientModInitializer {
 					s.level(),
 					s.pos().toShortString());
 		}
-		if (client.player != null) hudList.update(scanner.inRange(), client.player.position());
+		if (client.player != null) {
+			hudList.update(scanner.inRange(), client.player.position());
+			notifier.report(found, client.player.position());
+		}
 	}
 }
