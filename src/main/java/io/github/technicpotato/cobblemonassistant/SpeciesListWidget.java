@@ -18,14 +18,16 @@ import net.minecraft.network.chat.Component;
  */
 class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.Row> {
 	private static final int ROW_HEIGHT = 22;
+	private static final int BUTTON_WIDTH = 44;
 	private static final int WHITE = 0xFFFFFF;
 	private static final int UNKNOWN = 0xFF5555;
 
 	private final Consumer<String> onRemove;
 
 	/** @param onRemove called with the species ID when its Remove button is clicked */
-	SpeciesListWidget(Minecraft minecraft, int width, int height, int y, Consumer<String> onRemove) {
+	SpeciesListWidget(Minecraft minecraft, int x, int y, int width, int height, Consumer<String> onRemove) {
 		super(minecraft, width, height, y, ROW_HEIGHT);
+		setX(x);
 		this.onRemove = onRemove;
 	}
 
@@ -36,29 +38,37 @@ class SpeciesListWidget extends ContainerObjectSelectionList<SpeciesListWidget.R
 
 	@Override
 	public int getRowWidth() {
-		return 220;
+		return width - 16;
+	}
+
+	// Vanilla leaves a wide gap before the scrollbar. Put it at the edge, as this list is narrow.
+	@Override
+	protected int getScrollbarPosition() {
+		return getRight() - 6;
 	}
 
 	class Row extends ContainerObjectSelectionList.Entry<Row> {
-		private final Component name;
+		private final String name;
 		private final int nameColor;
 		private final Button removeButton;
 
 		Row(String speciesId) {
 			// A misspelt name can still come from the config file. Show it in red.
 			Species species = SettingsScreen.findSpecies(speciesId);
-			name = species == null ? Component.literal(speciesId) : species.getTranslatedName();
+			name = species == null ? speciesId : species.getTranslatedName().getString();
 			nameColor = species == null ? UNKNOWN : WHITE;
 			removeButton = Button.builder(Component.translatable("screen.cobblemonassistant.remove"),
-					button -> onRemove.accept(speciesId)).size(60, 18).build();
+					button -> onRemove.accept(speciesId)).size(BUTTON_WIDTH, 18).build();
 		}
 
 		// The row moves as the list scrolls, so the button is put in place every frame.
 		@Override
 		public void render(GuiGraphics graphics, int index, int top, int left, int width, int height,
 				int mouseX, int mouseY, boolean hovering, float partialTick) {
-			graphics.drawString(minecraft.font, name, left, top + 5, nameColor);
-			removeButton.setPosition(left + width - 64, top);
+			// Cut off a name that would run under the button.
+			String shown = minecraft.font.plainSubstrByWidth(name, width - BUTTON_WIDTH - 4);
+			graphics.drawString(minecraft.font, shown, left, top + 5, nameColor);
+			removeButton.setPosition(left + width - BUTTON_WIDTH - 2, top);
 			removeButton.render(graphics, mouseX, mouseY, partialTick);
 		}
 

@@ -38,8 +38,10 @@ There's no download yet, so for now you need to build the jar yourself.
 
 Press `;` in a world to open the settings. You can change the key under **Options > Controls > Key Binds > Cobblemon Assistant**.
 
-- **Categories:** switch each one on or off, and set its colour as `#RRGGBB`. The square shows how it will look.
-- **Species:** type a name and press Enter to track that Pokémon in any form. Capitals, spaces and punctuation don't matter. For Nidoran, type `nidoranf` or `nidoranm`.
+- **Categories:** switch each one on or off, and click a colour to use it. For any other colour, type it as `#RRGGBB`. The larger square shows your choice.
+- **Species:** start typing a name and pick from the suggestions to track that Pokémon in any form. Capitals, accents, spaces and punctuation don't matter, and small typos are fine: `garados` finds Gyarados. Typing also filters the list of species you already track.
+
+In the species box, Up and Down choose a suggestion, Enter adds it, and Tab completes its name.
 
 **Save** applies your changes straight away. **Cancel** or Esc throws them away. The game doesn't pause while the screen is open, so find somewhere safe first.
 
@@ -60,6 +62,8 @@ The settings are stored in `config/cobblemonassistant.json` in your game folder.
 ```
 
 This example tracks every Vulpix and Mr. Mime, and turns alphas off.
+
+In the file, spell names in full and without accents, such as `flabebe`. For Nidoran, write `nidoranf` or `nidoranm`.
 
 For Pokémon from an addon that uses its own namespace, write the full ID, such as `addon:species`. This works in the settings screen too.
 
@@ -104,6 +108,7 @@ The mod can't be tested with Gradle's `runClient`, because Cobblemon crashes the
 | 3 | Shiny, legendary and alpha Pokémon glow, out to full range | Done |
 | 4 | Config file: colours, on/off switches and your own list of species | Done |
 | 5 | In-game settings screen | Done |
+| 5.1 | Colour swatches and a forgiving species search | Done |
 | 6 | On-screen list of nearby finds, with distance and direction | Next |
 | 7 | Discord notifications | Planned |
 
@@ -118,7 +123,10 @@ The code is in `src/main/java/io/github/technicpotato/cobblemonassistant/`:
 | `Category` | The categories and their default colours |
 | `Config` | Reads and saves your settings file |
 | `SettingsScreen` | The in-game settings |
-| `SpeciesListWidget` | The scrolling species list on that screen |
+| `SwatchStrip` | The colours to click on |
+| `SuggestionList` | The suggestions under the species box |
+| `SpeciesListWidget` | The scrolling list of species you track |
+| `SpeciesSearch` | Finds species by name, even with typos |
 | `LegendaryList` | Works out which species count as legendary |
 | `GlowTracker` | Remembers what should be glowing right now |
 | `mixin/` | Small hooks into Minecraft that draw the glow |

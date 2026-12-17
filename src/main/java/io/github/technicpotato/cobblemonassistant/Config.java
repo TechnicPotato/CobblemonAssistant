@@ -137,8 +137,7 @@ public final class Config {
 				changed = true;
 			}
 			if (entry.color == null) {
-				// %06X: hexadecimal, padded with zeros to 6 digits.
-				entry.color = String.format("#%06X", category.defaultColor);
+				entry.color = formatColor(category.defaultColor);
 				changed = true;
 			}
 		}
@@ -174,6 +173,12 @@ public final class Config {
 		}
 		String parsed = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
 		return "cobblemon:" + parsed;
+	}
+
+	/** Turns 0xFFD700 into "#FFD700", the opposite of parseColor. */
+	static String formatColor(int rgb) {
+		// %06X: hexadecimal, padded with zeros to 6 digits.
+		return String.format("#%06X", rgb);
 	}
 
 	static boolean isColor(String text) {
